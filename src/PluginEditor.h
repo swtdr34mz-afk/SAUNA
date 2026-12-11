@@ -51,6 +51,7 @@ private:
     juce::Image bg[2];
     float bgScale[2] = {0.0f, 0.0f};
     double lastResize = 0.0;
+    int knobGen = -1;
     std::vector<std::unique_ptr<juce::Component>> mainParts, studioParts, commonParts;
     std::vector<Live *> live;
     template <class T, class... A> T *add(std::vector<std::unique_ptr<juce::Component>> &into, A &&...a);

@@ -65,25 +65,8 @@ public:
     }
     void paint(juce::Graphics &g) override
     {
-        const float pos = juce::jlimit(0.0f, 1.0f, shown);
-        const float a = -0.75f * PI + 1.5f * PI * pos;
-        const float sc = pixelScale(g);
-        const auto c = getLocalBounds().toFloat().getCentre();
-        const auto seed = (juce::uint32)(getX() * 131 + getY() * 7919);
-        auto img = sui::knobFrame(d, getBounds().toFloat().getCentre(), a, seed, sc);
-        const float size = d * 1.25f;
-        g.drawImage(img, juce::Rectangle<float>(size, size).withCentre(c), juce::RectanglePlacement::stretchToFit);
-        /* the line: white paint on the top, a hair of shadow, each its own wear */
-        const float R = d * 0.5f, sx = std::sin(a), sy = -std::cos(a), w = juce::jmax(1.6f, d * 0.055f);
-        const float r0 = R * 0.12f, r1 = R * 0.66f;
-        g.setColour(juce::Colour(0x70000000));
-        g.drawLine(c.x + sx * r0 + 0.3f, c.y + sy * r0 + 0.7f, c.x + sx * r1 + 0.3f, c.y + sy * r1 + 0.7f, w + 0.6f);
-        const float wear = (float)((seed >> 7) & 255) / 255.0f;
-        g.setColour(juce::Colour(0xfff6f5f1).interpolatedWith(juce::Colour(0xffd9d3c6), wear * 0.5f));
-        juce::Path ptr;
-        ptr.startNewSubPath(c.x + sx * r0, c.y + sy * r0);
-        ptr.lineTo(c.x + sx * r1, c.y + sy * r1);
-        g.strokePath(ptr, juce::PathStrokeType(w, juce::PathStrokeType::curved, juce::PathStrokeType::rounded));
+        const float a = -0.75f * PI + 1.5f * PI * juce::jlimit(0.0f, 1.0f, shown);
+        sui::paintKnob(g, getLocalBounds().toFloat().getCentre(), d * 0.9f, a, (juce::uint32)(getX() * 131 + getY() * 7919));
     }
     void poll() override
     {
@@ -250,11 +233,7 @@ public:
             float b = -0.6f * PI + 1.2f * PI * (float)i / 4.0f, r = d * 0.78f;
             sui::ledDot(g, {c.x + std::sin(b) * r, c.y - std::cos(b) * r}, 2.6f, i == sel ? 1.0f : 0.0f, sui::col::red);
         }
-        auto img = sui::knobFrame(d, getBounds().toFloat().getCentre(), a, 4242u, pixelScale(g));
-        g.drawImage(img, juce::Rectangle<float>(d * 1.25f, d * 1.25f).withCentre(c), juce::RectanglePlacement::stretchToFit);
-        const float R = d * 0.5f;
-        g.setColour(juce::Colour(0xfff6f5f1));
-        g.drawLine(c.x + std::sin(a) * R * 0.12f, c.y - std::cos(a) * R * 0.12f, c.x + std::sin(a) * R * 0.66f, c.y - std::cos(a) * R * 0.66f, 2.0f);
+        sui::paintKnob(g, c, d, a, 4242u);
     }
     void poll() override
     {
@@ -302,8 +281,7 @@ public:
             p.addCentredArc(c.x, c.y, d * 0.64f, d * 0.64f, 0.0f, a0, a1, true);
             g.strokePath(p, juce::PathStrokeType(1.2f));
         }
-        auto img = sui::knobFrame(d, getBounds().toFloat().getCentre(), turn, (juce::uint32)(getX() + 9), pixelScale(g));
-        g.drawImage(img, juce::Rectangle<float>(d * 1.25f, d * 1.25f).withCentre(c), juce::RectanglePlacement::stretchToFit);
+        sui::paintKnob(g, c, d, turn, (juce::uint32)(getX() + 9), false);   /* (an encoder: no line, as on the original) */
     }
     void mouseDown(const juce::MouseEvent &e) override { y0 = e.position.y; acc = 0; }
     void mouseDrag(const juce::MouseEvent &e) override
@@ -442,7 +420,7 @@ public:
             const int k = right ? i : 6 - i;   /* (green toward the middle) */
             const float thr = -36.0f + 6.0f * (float)k;
             float x = r.getX() + r.getWidth() * ((float)i + 0.5f) / 7.0f;
-            sui::ledDot(g, {x, r.getCentreY()}, r.getHeight() * 0.3f, db > thr ? 1.0f : 0.0f, juce::Colour(COL[k]));
+            sui::ledDot(g, {x, r.getCentreY()}, 3.0f, db > thr ? 1.0f : 0.0f, juce::Colour(COL[k]));   /* (its glow inside the meter's box) */
         }
     }
     void poll() override
@@ -521,7 +499,7 @@ void Panel::build()
 {
     auto placeKnob = [&](std::vector<std::unique_ptr<juce::Component>> &into, const KnobAt &k) {
         auto *c = add<Knob>(into, *this, k.param, k.d, juce::String(k.name));
-        c->setBounds(juce::Rectangle<float>(k.d * 1.3f, k.d * 1.3f).withCentre(at(k.x, k.y)).toNearestInt());
+        c->setBounds(juce::Rectangle<float>(k.d * 1.32f + 18.0f, k.d * 1.32f + 18.0f).withCentre(at(k.x, k.y)).toNearestInt());
         return c;
     };
     auto keyAt = [&](std::vector<std::unique_ptr<juce::Component>> &into, float x, float y, const char *nm) {
@@ -616,7 +594,7 @@ void Panel::build()
         };
     }
     /* LFO: the selector and its four knobs (they follow it) */
-    add<LfoSelect>(commonParts, *this)->setBounds(juce::Rectangle<float>(KD * 1.6f, KD * 1.6f).withCentre(at(1322, 1240)).toNearestInt());
+    add<LfoSelect>(commonParts, *this)->setBounds(juce::Rectangle<float>(KD * 1.7f, KD * 1.7f).withCentre(at(1322, 1240)).toNearestInt());
     for (int i = 0; i < 4; i++) {
         static const int base[4] = {L1_DELAY, L1_SPEED, L1_SHAPE, L1_AMT};
         placeKnob(commonParts, {base[i], LFO_KX[i], 1235, LFO_KN[i], KD});
@@ -624,11 +602,11 @@ void Panel::build()
     /* the display, its encoders, the meters */
     add<Oled>(commonParts, *this)->setBounds(box(1675, 318, 2065, 420).toNearestInt());
     add<Encoder>(commonParts, juce::String("PROGRAM"), [this](int d) { stepProgram(d); }, [this] { programMenu(); })
-        ->setBounds(juce::Rectangle<float>(KD * 1.4f, KD * 1.4f).withCentre(at(1737, 545)).toNearestInt());
+        ->setBounds(juce::Rectangle<float>(KD * 1.45f + 18.0f, KD * 1.45f + 18.0f).withCentre(at(1737, 545)).toNearestInt());
     add<Encoder>(commonParts, juce::String("EXCITER"), [this](int d) { stepExciter(d); }, [this] { setStudio(!studio); })
-        ->setBounds(juce::Rectangle<float>(KD * 1.4f, KD * 1.4f).withCentre(at(2000, 545)).toNearestInt());
-    add<Meter>(commonParts, *this, false)->setBounds(box(1505, 664, 1705, 684).toNearestInt());
-    add<Meter>(commonParts, *this, true)->setBounds(box(2022, 664, 2222, 684).toNearestInt());
+        ->setBounds(juce::Rectangle<float>(KD * 1.45f + 18.0f, KD * 1.45f + 18.0f).withCentre(at(2000, 545)).toNearestInt());
+    add<Meter>(commonParts, *this, false)->setBounds(box(1505, 655, 1705, 692).toNearestInt());
+    add<Meter>(commonParts, *this, true)->setBounds(box(2022, 655, 2222, 692).toNearestInt());
     setStudio(false);
 }
 
@@ -772,6 +750,11 @@ void Panel::timerCallback()
 {
     for (auto *l : live)
         l->poll();
+    if (const int gen = sui::knobGeneration(); gen != knobGen) {   /* (better knob pictures made in the background) */
+        knobGen = gen;
+        for (auto *c : getChildren())
+            c->repaint();
+    }
     /* the background made anew at the window's size once the resizing has settled */
     const double now = juce::Time::getMillisecondCounterHiRes() * 0.001;
     if (lastResize > 0.0 && now - lastResize > 0.25) {
@@ -814,15 +797,9 @@ void Panel::paint(juce::Graphics &g)
 void Panel::renderBackground(juce::Graphics &g, bool studioPage)
 {
     const float sc = juce::jlimit(1.0f, 2.0f, bgScale[studioPage ? 1 : 0] > 0 ? bgScale[studioPage ? 1 : 0] : 1.0f);
-    /* the room behind it, the walnut cheeks, the powder-coated face */
+    /* the room behind it, the walnut cheeks */
     g.fillAll(juce::Colour(0xff0d0d0e));
     const auto face = box(110, 85, 2315, 1440);
-    {
-        std::vector<fb_art::Print> prints = {{{face.getWidth() * 0.22f, face.getHeight() * 0.86f}, 20.0f, 0.4f, 7u},
-                                             {{face.getWidth() * 0.83f, face.getHeight() * 0.9f}, 18.0f, -0.3f, 11u}};
-        auto coat = fb_art::powderCoat((int)face.getWidth(), (int)face.getHeight(), sc, sui::col::panel, 0x5A1Au, face.getX(), face.getY(), prints);
-        g.drawImage(coat, face, juce::RectanglePlacement::stretchToFit);
-    }
     for (int s = 0; s < 2; s++) {
         auto r = s == 0 ? box(45, 70, 112, 1440) : box(2313, 70, 2380, 1440);
         auto wood = fb_art::woodCheek((int)r.getWidth(), (int)r.getHeight(), sc, s == 1, r.getX());
@@ -830,13 +807,8 @@ void Panel::renderBackground(juce::Graphics &g, bool studioPage)
         g.setColour(juce::Colour(0x9a3a1a0c));   /* oiled walnut, darker than the oak underneath */
         g.fillRect(r);
     }
-    /* the lamp's reflection in the coat: wide, soft, from the left - part of the metal, not over it */
-    {
-        juce::ColourGradient sheen(juce::Colour(0x16ffffff), face.getX(), face.getY() + face.getHeight() * 0.25f, juce::Colour(0x00ffffff),
-                                   face.getX() + face.getWidth() * 0.55f, face.getY() + face.getHeight() * 0.6f, true);
-        g.setGradientFill(sheen);
-        g.fillRect(face);
-    }
+    g.setColour(sui::col::panel);
+    g.fillRect(face);
     /* the frame: a grey band round the controls, the sections darker inside it */
     const auto frame = box(165, 155, 2265, 1340);
     g.setColour(sui::col::band);
@@ -857,6 +829,12 @@ void Panel::renderBackground(juce::Graphics &g, bool studioPage)
         g.setColour(sui::col::band);
         g.fillRoundedRectangle(r.expanded(5.0f * PX), 16.0f * PX);
         plateIn(r);
+    }
+    /* the powder coat over face, band and plates alike (HOLYMOLY's pebbling, the lamp upper right mirrored in it),
+       then the print on top */
+    sui::powderCoat(g, face, bgScale[studioPage ? 1 : 0] > 0 ? bgScale[studioPage ? 1 : 0] : 1.0f, sui::col::panel, false);
+    for (int i = 0; i < nsec; i++) {
+        auto r = box(secs[i].x0, secs[i].y0, secs[i].x1, secs[i].y1);
         if (secs[i].title[0])
             sui::print(g, secs[i].title, juce::Rectangle<float>(r.getX(), r.getY() + 1.5f, r.getWidth(), 15.0f), 12.5f,
                        juce::Justification::centred, sui::col::print, 0.45f);

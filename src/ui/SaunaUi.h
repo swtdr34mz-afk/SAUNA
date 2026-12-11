@@ -29,9 +29,12 @@ float textWidth(const juce::Font &, const juce::String &);
 void print(juce::Graphics &, const juce::String &, juce::Rectangle<float>, float size,
            juce::Justification j = juce::Justification::centred, juce::Colour c = col::print, float tracking = 0.12f);
 
-/* a glossy black seven-lobed knob of diameter d (units) at the panel point 'at' (for the lamp), turned by 'turn'
-   radians, drawn at 'scale' pixels a unit; each knob (seed) its own tint, wear and dust, turning with it */
-juce::Image knobFrame(float d, juce::Point<float> at, float turn, juce::uint32 seed, float scale);
+/* a glossy black seven-lobed knob of diameter d (units) centred at c, turned by 'angle' radians (the whole cap turns),
+   seed: this knob's own wear; its pictures come from a background pool (knobGeneration() counts the new ones) */
+void paintKnob(juce::Graphics &, juce::Point<float> c, float d, float angle, juce::uint32 seed, bool line = true);
+int knobGeneration();
+/* the face's powder coat (HOLYMOLY's): the pebbling, the lamp mirrored in it (upper right), at density sc */
+void powderCoat(juce::Graphics &, juce::Rectangle<float> r, float sc, juce::Colour base, bool fill = true);
 /* its printed dial: the ring of arcs and the numbers 0..6 */
 void dial(juce::Graphics &, juce::Point<float> c, float d, bool numbers = true);
 /* a square black key with a red LED in its top half (lit 0..1), pressed or not */

@@ -5,6 +5,7 @@
  *   SaunaShot out.png [scale] [program] [studio 0/1]      ZOOM=n: section n alone */
 #include "PluginEditor.h"
 #include "PluginProcessor.h"
+#include "ui/SaunaUi.h"
 
 int main(int argc, char **argv)
 {
@@ -67,6 +68,18 @@ int main(int argc, char **argv)
         for (int i = 0; i < sna::NPARAMS; i++)
             changed += panel->param(i)->getValue() != before[(size_t)i];
         std::printf("right-clicks changed %d parameters\n", changed);
+    }
+    {   /* the knobs' pictures come from a background pool: paint once, let it finish, then the real picture */
+        juce::Image warm(juce::Image::ARGB, (int)(SaunaPanel::W * scale), (int)(SaunaPanel::H * scale), true);
+        juce::Graphics g(warm);
+        g.addTransform(juce::AffineTransform::scale(scale));
+        ed->paintEntireComponent(g, true);
+        int last = -1;
+        juce::Thread::sleep(1500);
+        for (int i = 0; i < 100 && sui::knobGeneration() != last; i++) {
+            last = sui::knobGeneration();
+            juce::Thread::sleep(300);
+        }
     }
     juce::Image img(juce::Image::ARGB, (int)(SaunaPanel::W * scale), (int)(SaunaPanel::H * scale), true);
     {

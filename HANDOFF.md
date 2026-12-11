@@ -70,6 +70,10 @@ HP/LP im Loop, Sättigung soft/hard + Symmetrie A/B, PUSH = Push-Pull, das läss
 - Factory: Init + 3 SIGNATURE (HOT STONES Poly, AUFGUSS Pad, KESSELDRUCK Bass). tools/demo/signature.cpp rendert sie.
 - Screenshot: `cmake -B b -DSAUNA_SNAPSHOT=ON && cmake --build b --target SaunaShot && xvfb-run -a -s "-screen 0 1920x1080x24"
   b/SaunaShot_artefacts/Release/SaunaShot out.png 1.0 <programm> <studio 0/1>` (ZOOM=n: eine Sektion).
+- GUI nach Toms Vorgabe (11.12., 21:52) neu: Knopf = BA-55s Erica-Glanzknopf (Höhenfeld mit Rock, 7 Lappen, Studio-Fenster
+  in der Spiegelung, Lampe RECHTS OBEN, Schatten nach links unten, 36 Winkel pro Größe im Hintergrund-Pool), Panel = HOLYMOLYs
+  Pulverlack (coatHeight/makeCoat/makeGlint, Lampe gespiegelt im Lack, hier rechts oben) über Face, Band und Platten, Druck darüber.
+  Tasten/LEDs/Display-Glas auf die Lampe rechts oben umgestellt, Art.cpp-LAMP (Holz) ebenso. Meter-LEDs: Glow im eigenen Kasten.
 - Noch offen für den Release: Manual auf der Homepage (tools/manuals/content.py, Slug sauna) + Tooltips daraus, Welcome-Card,
   Homepage-Karte, Feinschliff der Knopf-Optik nach Toms Blick, Osmose-Test (MPE-Bend 48 Standard).
 

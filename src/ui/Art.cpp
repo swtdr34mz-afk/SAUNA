@@ -121,7 +121,7 @@ Lit litAt(float px, float py)
 namespace fb_art {
 
 /* the lamp over the top left, in front of the panel; the eye in front of its middle */
-const Light LAMP = { 600.0f, 140.0f, 1000.0f, 938.0f, 600.0f, 2600.0f };
+const Light LAMP = { 1500.0f, 60.0f, 1000.0f, 800.0f, 600.0f, 2600.0f };   /* (SAUNA: the lamp upper right) */
 
 void releaseCaches()
 {

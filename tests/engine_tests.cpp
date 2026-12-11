@@ -1,3 +1,4 @@
+#include <string>
 /* SAUNA's engine tests (no JUCE):  cmake -S tests -B build-tests && cmake --build build-tests && build-tests/engine_tests */
 #include "sauna.h"
 
@@ -100,7 +101,8 @@ int main()
     /* in tune: the blown presets (auto tune) and the pluck (static compensation), across the keyboard */
     for (int p = 0; p < numPresets(); ++p) {
         for (int note : {45, 57, 69, 81}) {
-            if (p == 1 || (p == 3 && note > 70))   /* (HOT STONES: a bell, its own partials; the bass: low) */
+            const std::string nm = presetName(p);
+            if (nm == "HOT STONES" || (nm == "KESSELDRUCK" && note > 70))   /* (HOT STONES: a bell, its own partials; the bass: low) */
                 continue;
             Engine e;
             e.prepare(SR, 256);

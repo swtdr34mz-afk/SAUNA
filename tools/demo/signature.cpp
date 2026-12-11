@@ -32,7 +32,7 @@ int main(int argc, char **argv)
     for (int pi = 1; pi < numPresets(); ++pi) {
         std::vector<Ev> ev;
         float t = 0.2f, len;
-        if (pi == 1) {   /* a poly line: arpeggiated chords, some velocity */
+        if (std::string(presetName(pi)) == "HOT STONES") {   /* a poly line: arpeggiated chords, some velocity */
             int ch[4][4] = {{57, 64, 69, 72}, {53, 60, 65, 69}, {55, 62, 67, 71}, {52, 59, 64, 67}};
             for (int c = 0; c < 4; c++)
                 for (int k = 0; k < 8; k++) {
@@ -42,7 +42,7 @@ int main(int argc, char **argv)
                     t += 0.25f;
                 }
             len = t + 4.0f;
-        } else if (pi == 2) {   /* the pad: long chords */
+        } else if (std::string(presetName(pi)) == "AUFGUSS") {   /* the pad: long chords */
             int ch[3][4] = {{45, 52, 57, 60}, {41, 48, 57, 64}, {43, 50, 55, 62}};
             for (int c = 0; c < 3; c++) {
                 for (int m : ch[c]) { ev.push_back({t, 1, m, 0.7f}); ev.push_back({t + 5.5f, 0, m, 0}); }

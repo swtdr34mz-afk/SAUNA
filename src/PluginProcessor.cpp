@@ -42,7 +42,7 @@ SaunaProcessor::SaunaProcessor()
     for (int i = 0; i < NPARAMS; i++)
         raw.push_back(apvts.getRawParameterValue(paramId(i)));
     loadUserPresets();
-    setCurrentProgram(1);   /* (a SIGNATURE sound when the plugin opens) */
+    setCurrentProgram(1);   /* (KESSELDRUCK, the first SIGNATURE sound, when the plugin opens) */
     setupRemote();
 }
 

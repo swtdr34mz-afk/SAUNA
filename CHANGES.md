@@ -2,7 +2,7 @@
 
 ## Unreleased
 - The plugin: a panel laid out like the original, a STUDIO page for the exciters and the expression matrix
-- Init and three SIGNATURE sounds: HOT STONES, AUFGUSS, KESSELDRUCK
+- Init and three SIGNATURE sounds: KESSELDRUCK (loaded when the plugin opens), HOT STONES, AUFGUSS
 - Physical modelling engine: steam generator, pipe with push-pull, saturation, stiffness, split and polarity
 - Smooth, click-free knob moves everywhere, including the reverb size
 - Stays in tune at every sample rate up to 192 kHz

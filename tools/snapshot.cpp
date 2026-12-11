@@ -87,6 +87,24 @@ int main(int argc, char **argv)
         g.addTransform(juce::AffineTransform::scale(scale));
         ed->paintEntireComponent(g, true);
     }
+    if (std::getenv("KTEST")) {
+        for (float dd : {66.06f, 73.4f})
+            for (int i = 0; i < 8; i++) {
+                juce::Image t(juce::Image::ARGB, 120, 120, true);
+                { juce::Graphics g(t); g.fillAll(juce::Colour(0xff808080)); sui::paintKnob(g, {60, 60}, dd, -2.4f + 0.6f * i, 4242u); }
+                double m = 0; for (int y = 50; y < 70; y++) for (int x = 40; x < 80; x++) m += t.getPixelAt(x, y).getBrightness();
+                std::printf("d %.1f a %.1f mean %.3f\n", dd, -2.4f + 0.6f * i, m / 800);
+            }
+    }
+    if (std::getenv("DUMP") && panel) {
+        std::function<void(juce::Component &, int)> dump = [&](juce::Component &c, int dpt) {
+            auto b = c.getBoundsInParent();
+            if (b.intersects(juce::Rectangle<int>(800, 750, 130, 130)) || dpt == 0)
+                std::printf("%*s%s %d,%d %dx%d op%d a%.2f\n", dpt * 2, "", typeid(c).name(), b.getX(), b.getY(), b.getWidth(), b.getHeight(), c.isOpaque(), c.getAlpha());
+            for (auto *ch : c.getChildren()) dump(*ch, dpt + 1);
+        };
+        dump(*panel, 0);
+    }
     if (auto *z = std::getenv("ZOOM"); z && panel) {   /* one section, 2x */
         auto secs = panel->zoomSections();
         int k = std::atoi(z);

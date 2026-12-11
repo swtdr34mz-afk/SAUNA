@@ -307,6 +307,7 @@ void paintKnob(juce::Graphics &g, juce::Point<float> c, float d, float angle, ju
     const juce::Image pic = knobPicture(d, px, q);
     const float S = d * 1.32f + 18.0f;
     g.setImageResamplingQuality(juce::Graphics::mediumResamplingQuality);
+    g.setOpacity(1.0f);   /* (a knob is solid, whatever colour was set before it) */
     g.drawImage(pic, juce::Rectangle<float>(c.x - S * 0.5f, c.y - S * 0.5f, S, S));
     /* the white line on the flat top (seen TILT higher), each its own paint */
     const float ar = rot - m + qrot;

@@ -242,8 +242,11 @@ Image woodCheek(int w, int h, float scale, bool right, float ox)
                          + 0.15f * vnoise(u * 4.5f, fy * 0.03f, seed + 5);
                 float lines = smooth(0.52f, 0.78f, gr) * 0.8f + 0.2f * smooth(0.6f, 0.9f, vnoise(u * 2.6f, fy * 0.012f, seed + 6));
                 float bands = vnoise(u * 0.12f, fy * 0.004f, seed + 1);
-                float pore = smooth(0.78f, 0.95f, vnoise(u * 3.0f, fy * 0.35f, seed + 2)) * smooth(0.4f, 0.7f, bands);
-                float dark = 0.34f * lines + 0.2f * bands + 0.32f * pore;
+                /* stained oak: its open pores, filled lighter, short pale dashes along the grain, in the rings */
+                float ring = smooth(0.55f, 0.75f, vnoise(u * 0.32f, fy * 0.0025f, seed + 8));
+                float dash = smooth(0.63f, 0.77f, vnoise(u * 3.6f, fy * 0.26f, seed + 2)) * smooth(0.35f, 0.6f, vnoise(u * 1.3f, fy * 0.05f, seed + 9));
+                float pore = 0.7f * dash * (0.1f + 0.9f * ring);
+                float dark = 0.6f * lines + 0.25f * bands + 0.25f * smooth(0.5f, 0.8f, vnoise(u * 6.0f, fy * 0.02f, seed + 10));
                 /* the profile: rounded at both edges (its normal across x) */
                 const float edge = 0.14f;
                 float sl = t < edge ? -(1.0f - t / edge) * 1.6f : t > 1.0f - edge ? (t - (1.0f - edge)) / edge * 1.6f : 0.0f;
@@ -253,11 +256,11 @@ Image woodCheek(int w, int h, float scale, bool right, float ox)
                 float diff = std::max(0.0f, dot3(n, L.l)), nh = std::max(0.0f, dot3(n, L.hv));
                 /* the varnish: worn in patches, so the lamp shows in it only here and there */
                 float varnish = smooth(0.35f, 0.75f, vnoise(fx * 0.05f, fy * 0.012f, seed + 7)) * (1.0f - 0.6f * pore);
-                float spec = (0.05f + 0.45f * varnish) * std::pow(nh, 25.0f + 140.0f * varnish) * L.att;
-                float k = (0.42f + 0.66f * diff * L.att) * (t > 0.96f ? 0.55f : 1.0f);
-                float r = (204.0f - 118.0f * dark) * k + spec * 255.0f;
-                float g = (132.0f - 86.0f * dark) * k + spec * 240.0f;
-                float b = (62.0f - 42.0f * dark) * k + spec * 205.0f;
+                float spec = (0.03f + 0.16f * varnish) * std::pow(nh, 18.0f + 60.0f * varnish) * L.att;   /* (oiled, satin: no lacquer)*/
+                float k = (0.58f + 0.6f * diff * L.att) * (t > 0.96f ? 0.55f : 1.0f);
+                float r = ((104.0f - 44.0f * dark) * (1.0f - pore) + 150.0f * pore) * k + spec * 255.0f;
+                float g = ((68.0f - 32.0f * dark) * (1.0f - pore) + 104.0f * pore) * k + spec * 236.0f;
+                float b = ((56.0f - 26.0f * dark) * (1.0f - pore) + 72.0f * pore) * k + spec * 220.0f;
                 px[(size_t)y * (size_t)W + (size_t)x] = juce::PixelARGB(c8(alpha * 255.0f), c8(r), c8(g), c8(b));
             }
     });

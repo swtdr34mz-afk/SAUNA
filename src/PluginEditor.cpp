@@ -804,8 +804,6 @@ void Panel::renderBackground(juce::Graphics &g, bool studioPage)
         auto r = s == 0 ? box(45, 70, 112, 1440) : box(2313, 70, 2380, 1440);
         auto wood = fb_art::woodCheek((int)r.getWidth(), (int)r.getHeight(), sc, s == 1, r.getX());
         g.drawImage(wood, r, juce::RectanglePlacement::stretchToFit);
-        g.setColour(juce::Colour(0x9a3a1a0c));   /* oiled walnut, darker than the oak underneath */
-        g.fillRect(r);
     }
     g.setColour(sui::col::panel);
     g.fillRect(face);

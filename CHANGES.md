@@ -7,6 +7,8 @@
 - Smooth, click-free knob moves everywhere, including the reverb size
 - Stays in tune at every sample rate up to 192 kHz
 - No CPU use while nothing plays
+- Stained oak cheeks with open pale pores, as on the original
+- LFO SELECT knob drawn solid
 - Auto tune: oscillating pipes stay in tune across the keyboard
 - Reverberator: a lush plate-style tank with diffusion and spin, up to cathedral-size tails
 - Diffusion in the pipe, decay keytrack, drift per voice, voices run at twice the sample rate

@@ -52,6 +52,20 @@ const Pre PRE[] = {
      {{S_MIX, 0.7f}, {N_CUT, 90}, {N_RES, 0.5f}, {S_GAIN, 0.5f}, {P_PUSH, 0.3f}, {P_LPF, 20}, {P_HPF, -8},
       {S_ATT, 0.55f}, {S_REL, 0.6f}, {L1_DEST, 10}, {L1_SPEED, 0.2f}, {L1_AMT, 0.25f}, {L2_DEST, 3}, {L2_SPEED, 0.15f},
       {L2_AMT, 0.3f}, {L2_SHAPE, 1.0f}, {R_MIX, 0.6f}, {R_SIZE, 0.9f}, {R_SPIN, 0.7f}, {-1, 0}}},
+    /* the other exciters */
+    {"Clarinet Reed",
+     {{P_EXCITER, 1}, {S_MIX, 0.06f}, {S_GAIN, 0.6f}, {P_LPF, 52}, {P_BELL, 0.5f}, {P_EMB, 0.45f}, {S_ATT, 0.12f},
+      {S_REL, 0.28f}, {V_VIB, 0.15f}, {R_MIX, 0.3f}, {-1, 0}}},
+    {"Wood Flute",
+     {{P_EXCITER, 2}, {S_MIX, 0.18f}, {N_CUT, 90}, {S_GAIN, 0.62f}, {P_LPF, 40}, {S_CHIFF, 0.45f}, {S_ATT, 0.14f},
+      {S_REL, 0.3f}, {V_VIB, 0.3f}, {V_VIBRATE, 0.45f}, {R_MIX, 0.35f}, {R_SIZE, 0.6f}, {-1, 0}}},
+    {"Brass Lips",
+     {{P_EXCITER, 3}, {S_MIX, 0.04f}, {S_GAIN, 0.7f}, {P_LPF, 44}, {P_BELL, 0.7f}, {P_BRASS, 0.6f}, {P_EMB, 0.5f},
+      {S_ATT, 0.1f}, {S_REL, 0.25f}, {V_VIB, 0.12f}, {R_MIX, 0.28f}, {-1, 0}}},
+    {"Brass Section",
+     {{P_EXCITER, 3}, {V_MODE, 2}, {V_DETUNE, 0.35f}, {V_SPREAD, 0.8f}, {S_MIX, 0.04f}, {S_GAIN, 0.68f}, {P_LPF, 42},
+      {P_BELL, 0.6f}, {P_BRASS, 0.5f}, {S_ATT, 0.16f}, {S_REL, 0.3f}, {V_VIB, 0.1f}, {R_MIX, 0.35f}, {R_SIZE, 0.65f},
+      {-1, 0}}},
 };
 constexpr int NPRE = (int)(sizeof(PRE) / sizeof(PRE[0]));
 }

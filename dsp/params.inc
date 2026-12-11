@@ -15,7 +15,12 @@ P(N_KEY,    "n_key",    "Noise Keytrack",0.0f, 1.0f, 0.8f,  C)
 P(N_ENV,    "n_env",    "Noise Env",    -1.0f, 1.0f, 0.2f,  C)
 P(N_1POLE,  "n_1pole",  "1-Pole",        0.0f, 1.0f, 0.0f,  S)
 P(S_GAIN,   "s_gain",   "Steam Gain",    0.0f, 1.0f, 0.55f, C)
+P(S_CHIFF,  "s_chiff",  "Chiff",         0.0f, 1.0f, 0.25f, C)   /* the puff of air before the pipe speaks */
 /* THE PIPE: the delay box and what sits in its feedback */
+P(P_EXCITER,"p_exciter","Exciter",       0.0f, 3.0f, 0.0f,  I)   /* STEAM (the original), REED, JET, LIPS */
+P(P_EMB,    "p_emb",    "Embouchure",    0.0f, 1.0f, 0.5f,  C)   /* reed bite, jet length, lip tension */
+P(P_BELL,   "p_bell",   "Bell",          0.0f, 1.0f, 0.5f,  C)   /* how much the bell radiates the highs */
+P(P_BRASS,  "p_brass",  "Brassiness",    0.0f, 1.0f, 0.4f,  C)   /* loud waves steepen in the bore (LIPS, REED) */
 P(P_TUNE,   "p_tune",   "Tune",        -24.0f, 24.0f, 0.0f, C)   /* semitones (whole) */
 P(P_FINE,   "p_fine",   "Fine",       -100.0f, 100.0f, 0.0f, C)  /* cents */
 P(P_STIFF,  "p_stiff",  "Harmonics",     0.0f, 1.0f, 0.0f,  C)
@@ -44,6 +49,9 @@ P(V_PORTA,  "v_porta",  "Portamento",    0.0f, 1.0f, 0.0f,  S)
 P(V_GLIDE,  "v_glide",  "Glide",         0.0f, 1.0f, 0.2f,  C)
 P(V_SPREAD, "v_spread", "Voice Spread",  0.0f, 1.0f, 0.4f,  C)
 P(V_BEND,   "v_bend",   "Bend Range",    0.0f, 24.0f, 2.0f, C)
+P(V_MPEBEND,"v_mpebend","MPE Bend Range",1.0f, 96.0f, 48.0f, C)
+P(V_VIB,    "v_vib",    "Vibrato",       0.0f, 1.0f, 0.0f,  C)   /* pitch, level and brightness together */
+P(V_VIBRATE,"v_vibrate","Vibrato Rate",  0.0f, 1.0f, 0.5f,  C)
 P(V_MPE,    "v_mpe",    "MPE",           0.0f, 1.0f, 1.0f,  S)
 P(MASTER,   "master",   "Volume",        0.0f, 1.0f, 0.75f, C)
 /* THE REVERBERATOR */
@@ -63,12 +71,15 @@ P(L##n##_SHAPE,"l" #n "_shape","LFO" #n " Shape",0.0f, 1.0f, 0.0f, C) \
 P(L##n##_AMT,  "l" #n "_amt",  "LFO" #n " Amount",0.0f, 1.0f, 0.0f, C)
 LFO(1) LFO(2) LFO(3) LFO(4) LFO(5)
 #undef LFO
-/* EXPRESSION: wheel, pressure, breath, slide onto steam, pipe pitch, LPF, HPF, reverb mix */
-#define MX(s, S) \
-P(M_##S##_GEN, "m_" s "_gen", "Mod " s " > Steam", -1.0f, 1.0f, 0.0f, C) \
+/* EXPRESSION: wheel, pressure, breath, slide onto steam, pipe pitch, LPF, HPF, reverb mix, embouchure.
+   Out of the box: pressure (and breath) blow harder, the wheel overblows, slide (MPE Y) bites / tightens the lips */
+#define MX(s, S, g, l, e) \
+P(M_##S##_GEN, "m_" s "_gen", "Mod " s " > Steam", -1.0f, 1.0f, g, C) \
 P(M_##S##_PIT, "m_" s "_pit", "Mod " s " > Pitch", -1.0f, 1.0f, 0.0f, C) \
-P(M_##S##_LPF, "m_" s "_lpf", "Mod " s " > LPF",   -1.0f, 1.0f, 0.0f, C) \
+P(M_##S##_LPF, "m_" s "_lpf", "Mod " s " > LPF",   -1.0f, 1.0f, l, C) \
 P(M_##S##_HPF, "m_" s "_hpf", "Mod " s " > HPF",   -1.0f, 1.0f, 0.0f, C) \
-P(M_##S##_REV, "m_" s "_rev", "Mod " s " > Reverb",-1.0f, 1.0f, 0.0f, C)
-MX("wheel", WHEEL) MX("press", PRESS) MX("breath", BREATH) MX("slide", SLIDE)
+P(M_##S##_REV, "m_" s "_rev", "Mod " s " > Reverb",-1.0f, 1.0f, 0.0f, C) \
+P(M_##S##_EMB, "m_" s "_emb", "Mod " s " > Embouchure",-1.0f, 1.0f, e, C)
+MX("wheel", WHEEL, 0.0f, 0.3f, 0.0f) MX("press", PRESS, 0.45f, 0.0f, 0.0f) MX("breath", BREATH, 0.6f, 0.0f, 0.0f)
+MX("slide", SLIDE, 0.0f, 0.0f, 0.35f)
 #undef MX

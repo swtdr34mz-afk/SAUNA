@@ -115,6 +115,36 @@ int main()
             CHECK(std::fabs(c) < 12.0f, "%s note %d: %+.1f cents", presetName(p), note, c);
         }
     }
+    /* every exciter (STEAM, REED, JET, LIPS) speaks, in tune, across the keyboard, and survives the worst */
+    for (int m = 0; m < 4; ++m) {
+        for (int note : {43, 55, 67, 79}) {
+            Engine e;
+            e.prepare(SR, 256);
+            e.setParam(R_BYPASS, 1);
+            e.setParam(V_DETUNE, 0);
+            e.setParam(P_EXCITER, (float)m);
+            e.noteOn(0, note, 0.8f);
+            run(e, SR);
+            auto x = run(e, SR / 6);
+            float want = 440.0f * std::pow(2.0f, (note - 69) / 12.0f);
+            float c = 1200.0f * std::log2(heardHz(x, want) / want);
+            CHECK(peak(x) > 0.02f, "exciter %d note %d: silent (%.4f)", m, note, peak(x));
+            CHECK(std::fabs(c) < 15.0f, "exciter %d note %d: %+.1f cents", m, note, c);
+        }
+        Engine e;
+        e.prepare(SR, 256);
+        e.setParam(P_EXCITER, (float)m);
+        for (int w : {P_PUSH, S_GAIN, P_DECAY, P_SAT, P_SYM, P_EMB, P_BELL, P_BRASS, P_DIFF, MASTER, P_VOL, S_CHIFF, V_VIB})
+            e.setParam(w, PARAMS[w].max);
+        e.setParam(P_LPF, 84);
+        e.setParam(V_MODE, 2);
+        for (int n = 24; n < 108; n += 13)
+            e.noteOn(0, n, 1.0f);
+        std::vector<float> r;
+        auto x = run(e, SR * 2, 256, &r);
+        CHECK(finite(x) && finite(r) && peak(x) <= 0.708f && peak(r) <= 0.708f, "exciter %d screaming: peak %.3f", m,
+              std::max(peak(x), peak(r)));
+    }
     /* any block size renders the same */
     {
         std::vector<float> ref;

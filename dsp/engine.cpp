@@ -182,6 +182,12 @@ struct Voice {
     bool tuneOn = false;
     float corr = 1.0f, tunePeriod = 100.0f;
     int tuneTick = 0;
+    /* the exciters beyond steam, the bell, articulation, vibrato, ensemble */
+    int mode = 0, pend = 0;
+    Delay dj;
+    float jetRatio = 0.3f, emb = 0.5f, reedOff = 0.7f, reedSlope = -0.3f, jetLen = 10.0f, lb0 = 0.0f, la1 = 0.0f, la2 = 0.0f, lz1 = 0.0f,
+          lz2 = 0.0f, lx1 = 0.0f, lx2 = 0.0f, bell = 0.0f, radA = 0.1f, radLp = 0.0f, steep = 0.0f, mgain = 1.0f;
+    float chiff = 0.0f, chiffDec = 0.999f, tongue = 0.0f, tongueDec = 0.999f, vibPh = 0.0f, vibAge = 0.0f;
     /* diffusion allpass, decimator, drift */
     Delay dap;
     int dLen = 8;
@@ -346,7 +352,7 @@ struct Engine::Impl {
     Lfo lfo[5];
     float lfoFade = 1.0f, lfoTime = 0.0f;
     Reverb rev;
-    float wheel = 0.0f, breath = 0.0f, chPress = 0.0f, chSlide = 0.0f, chBend = 0.0f;
+    float wheel = 0.0f, breath = 0.0f, chPress = 0.0f, chSlide = 0.5f, chBend = 0.0f;
     bool sustain = false;
     uint32_t clock = 0;
     int ctl = 0;
@@ -359,7 +365,7 @@ struct Engine::Impl {
     Rng rng;
 
     float lfoOff[NLFODEST] = {};
-    float tuneMem[128];
+    float tuneMem[4][128];   /* per exciter and key */
     float decK[NDEC], dhL[2 * NDEC] = {}, dhR[2 * NDEC] = {};
     int dhw = 0;
     bool decQuiet = true;
@@ -375,6 +381,7 @@ struct Engine::Impl {
             v[i].da.init(maxLen);
             v[i].db.init(maxLen);
             v[i].dap.init(maxLen / 2 + 16);
+            v[i].dj.init(maxLen / 2 + 16);
             v[i].rng.s = 0x1234567u + 7919u * (uint32_t)i;
             v[i].detune = ((float)((i * 5) % 8) / 7.0f) * 2.0f - 1.0f;
         }
@@ -393,8 +400,9 @@ struct Engine::Impl {
             for (float &c : decK)
                 c /= sum;
         }
-        for (float &t : tuneMem)
-            t = 1.0f;
+        for (int m = 0; m < 4; ++m)
+            for (float &t : tuneMem[m])
+                t = 1.0f;   /* a jet sits flat on its own: start near where it settles */
         bufL.assign((size_t)std::max(maxBlock, 16), 0.0f);
         vbL.assign((size_t)(CR * OS), 0.0f);
         vbR = vbL;
@@ -427,7 +435,7 @@ struct Engine::Impl {
         case SRC_WHEEL: return wheel;
         case SRC_PRESS: return mpe() ? std::max(x.press, chPress) : std::max(x.press, chPress);
         case SRC_BREATH: return breath;
-        default: return mpe() ? std::max(x.slide, chSlide) : chSlide;
+        default: return ((mpe() ? x.slide : chSlide) - 0.5f) * 2.0f;   /* slide rests in the middle (MPE: 64) */
         }
     }
     float mod(const Voice &x, int firstDest /* M_WHEEL_x */) const
@@ -459,7 +467,14 @@ struct Engine::Impl {
         /* DRIFT: a fixed offset per voice plus a slow wander of its own, like an air column that never sits still */
         x.drift = x.drift * 0.996f + x.rng.bi() * 0.045f;
         float det = (mode() == 2 ? x.detune * 0.5f : x.detune * 0.12f) * p[V_DETUNE] + x.drift * p[V_DETUNE] * 0.3f;
-        float bendSemis = mpe() ? x.bend * 48.0f + chBend * p[V_BEND] : chBend * p[V_BEND];
+        float bendSemis = mpe() ? x.bend * p[V_MPEBEND] + chBend * p[V_BEND] : chBend * p[V_BEND];
+        /* VIBRATO: pitch, level and brightness move together, it comes in after the attack, its rate not quite steady */
+        const float cdt = (float)CR / sr;
+        x.vibAge += cdt;
+        x.vibPh += logmap(p[V_VIBRATE], 3.0f, 8.0f) * (1.0f + 0.08f * x.drift) * cdt;
+        x.vibPh -= std::floor(x.vibPh);
+        float vib = p[V_VIB] * clampf((x.vibAge - 0.3f) / 0.6f, 0.0f, 1.0f) * std::sin(TWO_PI * x.vibPh);
+        bendSemis += vib * 0.35f;
         float note = x.pitch + std::round(p[P_TUNE]) + p[P_FINE] * 0.01f + det + bendSemis + lfoTo(4) * 2.0f +
                      mod(x, M_WHEEL_PIT) * 12.0f;
         float f0 = clampf(mtof(note), 7.5f, sr * 0.3f);
@@ -471,7 +486,7 @@ struct Engine::Impl {
         float e = x.env.step(att, dec, p[S_SUS], rel, sr, CR);
         float velAmt = 1.0f - p[S_VEL] * (1.0f - x.vel);
         float gain = clampf(pm(S_GAIN, 1) + mod(x, M_WHEEL_GEN), 0.0f, 1.0f);
-        x.genTo = e * velAmt * gain * 1.6f;
+        x.genTo = e * velAmt * gain * 1.6f * (1.0f + 0.12f * vib);
         x.mix = pm(S_MIX, 2);
         float ncut = pm(N_CUT, 3) + p[N_KEY] * (x.pitch - 60.0f) + p[N_ENV] * e * 60.0f;
         float nf = clampf(mtof(ncut), 20.0f, sr * 0.45f);
@@ -481,10 +496,13 @@ struct Engine::Impl {
         x.nk = 2.0f - 1.9f * p[N_RES];
 
         /* the pipe */
-        x.pol = p[P_POL] > 0.5f ? -1.0f : 1.0f;
-        float period = vsr / f0 * (x.pol < 0.0f ? 0.5f : 1.0f);
+        x.mode = (int)std::lround(p[P_EXCITER]);
+        x.emb = clampf(p[P_EMB] + mod(x, M_WHEEL_EMB), 0.0f, 1.0f);
+        x.pol = p[P_POL] > 0.5f || x.mode == 1 ? -1.0f : 1.0f;   /* a reed closes its end: odd harmonics */
+        /* LIPS: a bore twice as long, the lips pick the harmonic (like a real horn's natural tones) */
+        float period = vsr / f0 * (x.pol < 0.0f ? 0.5f : x.mode == 3 ? 2.0f : 1.0f);
         float w0 = TWO_PI * f0 / vsr;
-        float lpSemis = pm(P_LPF, 10) + mod(x, M_WHEEL_LPF) * 48.0f;
+        float lpSemis = pm(P_LPF, 10) + mod(x, M_WHEEL_LPF) * 48.0f + vib * 4.0f;
         float hpSemis = pm(P_HPF, 9) + mod(x, M_WHEEL_HPF) * 48.0f;
         float lpHz = mtof(x.pitch + lpSemis), hpHz = mtof(x.pitch + hpSemis);
         x.lpA = lpHz > vsr * 0.45f ? 1.0f : 1.0f - std::exp(-TWO_PI * lpHz / vsr);
@@ -543,13 +561,14 @@ struct Engine::Impl {
         /* AUTO TUNE: a pipe that oscillates (PUSH) settles where its overtones agree, not where the filters say;
            the voice measures its own period and pulls the delay until it plays in tune (learnt per key) */
         x.tunePeriod = vsr / f0;
-        x.tuneOn = p[P_AUTOTUNE] > 0.5f && std::fabs(p[P_PUSH]) > 0.08f;
+        x.tuneOn = p[P_AUTOTUNE] > 0.5f && (x.mode != 0 || std::fabs(p[P_PUSH]) > 0.08f);
         if (x.tuneOn && ++x.tuneTick >= 24 && x.energy > 1e-4f && x.age > 8) {
             /* the period the ear hears: where the last ~40 ms of the pipe best repeat (autocorrelation, near the
                target only); the delay is pulled towards it a little each time and learnt per key */
             x.tuneTick = 0;
             float P = x.tunePeriod;
-            int lo = (int)(P * 0.9f), hi = (int)(P * 1.1f) + 1;
+            const float wlo = 0.9f, whi = 1.1f;
+            int lo = (int)(P * wlo), hi = (int)(P * whi) + 1;
             int W = std::min((int)(0.04f * vsr), x.da.size() - hi - 8);
             if (W > 64 && lo > 4) {
                 float best = -1.0f, c[3] = {0, 0, 0};
@@ -578,10 +597,27 @@ struct Engine::Impl {
                     float den = c[0] - 2.0f * c[1] + c[2];
                     float meas = (float)bi + (std::fabs(den) > 1e-9f ? 0.5f * (c[0] - c[2]) / den : 0.0f);
                     float r = clampf(P / meas, 0.97f, 1.03f);
-                    x.corr = clampf(x.corr * std::pow(r, 0.7f), 0.85f, 1.15f);
-                    tuneMem[x.note & 127] = x.corr;
+                    x.corr = x.mode == 2 ? clampf(x.corr * std::pow(r, 0.7f), 0.55f, 1.6f) : clampf(x.corr * std::pow(r, 0.7f), 0.85f, 1.15f);
+                    tuneMem[x.mode & 3][x.note & 127] = x.corr;
                 }
             }
+        }
+        if (x.mode == 2) {
+            /* JET: the junction (-0.5 + g/2 * e^-jwJ, the jet's slope g ~ 1.6 when blown) turns the phase; the jet's
+               length is a share of the pipe's, so solve the two together (three rounds are plenty) */
+            float jr = (0.12f + 0.36f * (1.0f - clampf(p[P_EMB] + mod(x, M_WHEEL_EMB), 0.0f, 1.0f))) *
+                       (1.15f - 0.3f * clampf(x.genTo, 0.0f, 1.0f));
+            float Lj = L;
+            for (int it = 0; it < 3; ++it) {
+                float J = jr * Lj;
+                std::complex<float> h = -0.5f + 0.8f * std::polar(1.0f, -w0 * J);
+                float ph = std::arg(h);   /* in (-pi, pi]: -pi..0 is a delay, beyond that it wraps */
+                if (ph > 0.0f)
+                    ph -= TWO_PI;
+                Lj = L + ph / w0;
+            }
+            L = std::max(4.0f, Lj * 1.152f);   /* the rest of the offset, measured over the keyboard */
+            x.jetRatio = jr;
         }
         if (x.tuneOn)
             L *= x.corr;
@@ -601,6 +637,28 @@ struct Engine::Impl {
         x.symA = modeB ? 0.0f : sym * 0.7f;
         x.symB = modeB ? sym * 0.12f * period : 0.0f;
         x.vol = p[P_VOL] * (1.0f + lfoTo(14) * 0.5f);
+        /* the exciters (after the STK family of wind models): REED a reed table, JET a jet delay and its cubic,
+           LIPS a resonant lip; the EMBOUCHURE bites, shortens the jet or tightens the lips */
+        const float em = x.emb;
+        x.reedOff = 0.6f + 0.2f * em;
+        x.reedSlope = -0.22f - 0.25f * em;
+        x.jetLen = clampf(x.Lto * x.jetRatio, 2.0f,
+                          (float)x.dj.size() - 4.0f);
+        {
+            float fl = clampf(f0 * std::pow(2.0f, (em - 0.5f) * 1.4f), 20.0f, vsr * 0.4f), rr = 0.997f;
+            x.la1 = -2.0f * rr * std::cos(TWO_PI * fl / vsr);
+            x.la2 = rr * rr;
+            x.lb0 = 0.5f - 0.5f * rr * rr;
+        }
+        /* the bell lets the highs out (a shelf on what is heard, not in the loop); brassiness: loud waves
+           run faster and steepen (the delay shortens with the pressure) */
+        x.bell = p[P_BELL] * (x.mode == 3 ? 1.0f : x.mode == 1 ? 0.6f : x.mode == 2 ? 0.3f : 0.15f);
+        x.radA = 1.0f - std::exp(-TWO_PI * 1400.0f / vsr);
+        x.steep = p[P_BRASS] * period * (x.mode == 3 ? 0.035f : x.mode == 1 ? 0.015f : 0.0f);
+        static const float MG[4] = {1.0f, 5.5f, 7.0f, 1.0f};   /* the exciters' own loudness, evened out */
+        x.mgain = MG[x.mode & 3];
+        if (x.pend > 0 && --x.pend == 0)
+            x.env.gate(true, false);   /* ensemble: this player comes in a moment later */
         x.La = sp;
         x.Lb = 1.0f - sp;
         x.gStep = (x.genTo - x.gen) / (float)(CR * OS);
@@ -622,7 +680,7 @@ struct Engine::Impl {
 
     void renderVoice(Voice &x, float *l, float *r, int n)
     {
-        const float gStep = x.gStep, LStep = x.LStep, seed = x.env.st != Env::IDLE ? 1e-4f : 0.0f;
+        const float gStep = x.gStep, LStep = x.LStep, seed = x.env.st != Env::IDLE ? 1e-4f : 0.0f, chiffAmt = p[S_CHIFF];
         float panL = std::sqrt(0.5f * (1.0f - x.pan)), panR = std::sqrt(0.5f * (1.0f + x.pan));
         float e = 0.0f;
         for (int i = 0; i < n * OS; ++i) {
@@ -642,9 +700,14 @@ struct Engine::Impl {
                 x.ns2 = g * bp + lp;
                 nf = lp;
             }
-            float steam = x.gen * ((1.0f - x.mix) + x.mix * nf * 2.2f) + seed * nz;
+            /* breath: the noise rides on the oscillation (turbulence follows the flow), the chiff and the tongue on top */
+            x.chiff *= x.chiffDec;
+            x.tongue *= x.tongueDec;
+            float pr = std::max(0.0f, x.gen * (1.0f + x.tongue));
+            float nfm = nf * std::max(0.0f, 1.0f + 0.8f * x.last);
+            float steam = pr * ((1.0f - x.mix) + x.mix * nfm * 2.2f) + seed * nz + x.chiff * chiffAmt * nf * 1.2f;   /* the chiff through the steam filter: no hiss on top */
             /* the pipe */
-            float readL = x.L - 1.0f + x.symB * x.last;
+            float readL = x.L - 1.0f + x.symB * x.last - x.steep * std::max(x.last, 0.0f);
             float o;
             float bOut = 0.0f;
             if (x.split) {
@@ -656,7 +719,34 @@ struct Engine::Impl {
                 bOut = (c * ya - s * yb) * x.fb;
             } else
                 o = x.da.read(std::max(1.0f, readL));
-            float z = x.fb * x.pol * o + steam + x.push * x.gen * x.pol * o;
+            float z;
+            switch (x.mode) {
+            case 1: {   /* REED: the pressure across the reed opens or closes it */
+                float pd = -0.95f * x.fb * o - steam;
+                float rt = clampf(x.reedOff + x.reedSlope * pd, -1.0f, 1.0f);
+                z = steam + pd * rt;
+                break;
+            }
+            case 2: {   /* JET: the air sheet crosses the mouth, a little late, and flips around the edge */
+                float pd = 1.4f * steam + 0.5f * x.fb * o;   /* the bore's return arrives inverted at the open mouth */
+                x.dj.push(pd);
+                float jo = x.dj.read(std::max(1.0f, x.jetLen - 1.0f));
+                z = clampf(jo * (jo * jo - 1.0f), -1.0f, 1.0f) - 0.5f * x.fb * o;
+                break;
+            }
+            case 3: {   /* LIPS: the lips are a resonance of their own, driven by the pressure in the mouthpiece;
+                           their opening lets the breath through in bursts (the tighter, the higher the natural tone) */
+                float y = x.lb0 * (o - x.lx2) - x.la1 * x.lz1 - x.la2 * x.lz2;   /* a resonant band-pass, gain 1 */
+                x.lx2 = x.lx1;
+                x.lx1 = o;
+                x.lz2 = x.lz1;
+                x.lz1 = y;
+                float open = clampf(0.5f + 2.0f * y, 0.0f, 1.0f);
+                z = steam * open + 0.85f * x.fb * o;
+                break;
+            }
+            default: z = x.fb * x.pol * o + steam + x.push * x.gen * x.pol * o;
+            }
             /* the loop filters */
             float hy = x.hpB * (x.hpY + z - x.hpX);
             x.hpX = z;
@@ -684,7 +774,8 @@ struct Engine::Impl {
                 x.db.push(bOut);
             x.last = out;
             e += out * out;
-            float s = out * x.vol * 0.42f;
+            x.radLp += x.radA * (out - x.radLp);
+            float s = (out + x.bell * 1.5f * (out - x.radLp)) * x.vol * 0.42f * x.mgain;
             l[i] += s * panL;   /* still at the voice rate: the bus goes back down once, for all voices */
             r[i] += s * panR;
         }
@@ -726,25 +817,40 @@ struct Engine::Impl {
             x.age = 0;
             x.gStep = x.LStep = x.eAcc = 0.0f;
             x.dap.clear();
+            x.dj.clear();
+            x.lz1 = x.lz2 = x.lx1 = x.lx2 = x.radLp = 0.0f;
             x.pitch = (float)note;
         } else if (p[V_PORTA] < 0.5f)
             x.pitch = (float)note;
         if (mpe() && !was) {
             x.bend = 0.0f;
             x.press = 0.0f;
-            x.slide = 0.0f;
+            x.slide = 0.5f;
         }
         x.active = true;
         x.gate = true;
         x.sustained = false;
         x.note = note;
-        x.corr = tuneMem[note & 127];
+        x.corr = tuneMem[(int)std::lround(p[P_EXCITER]) & 3][note & 127];
         x.tuneTick = 0;
         x.ch = ch;
         x.vel = vel;
         x.quiet = 0;
         x.age = x.active ? x.age : 0;
         x.env.gate(true, legato && was);
+        x.pend = 0;
+        /* articulation: a tongued start (harder with velocity) or, bound legato, a short dip in the breath */
+        const float vs = (float)vsr;
+        x.chiffDec = std::exp(-1.0f / (0.035f * vs));
+        x.tongueDec = std::exp(-1.0f / (0.018f * vs));
+        if (legato && was) {
+            x.tongue = -0.35f;
+            x.chiff = 0.35f;
+        } else {
+            x.tongue = 0.45f * vel;
+            x.chiff = 0.4f + 0.6f * vel;
+            x.vibAge = 0.0f;
+        }
         x.relTime = 0.0f;
         bool anyOn = false;
         for (auto &y : v)
@@ -796,8 +902,18 @@ struct Engine::Impl {
         bool legato = p[S_LEGATO] > 0.5f;
         int n = m == 1 ? 1 : NV;
         for (int i = 0; i < n; ++i) {
+            bool fresh = !(v[i].active && v[i].gate);
             startVoice(v[i], ch, note, vel, legato);
             v[i].pan = m == 2 ? p[V_SPREAD] * (((float)i / (NV - 1)) * 2.0f - 1.0f) : 0.0f;
+            /* ENSEMBLE (unison): every player breathes in on their own, a few milliseconds apart */
+            if (m == 2 && i > 0 && fresh) {
+                float ms = rng.uni() * (4.0f + 30.0f * p[V_DETUNE]);
+                int steps = (int)(ms * 0.001f * sr / (float)CR);
+                if (steps > 0) {
+                    v[i].env.st = Env::IDLE;
+                    v[i].pend = steps;
+                }
+            }
         }
     }
     void noteOff(int ch, int note)

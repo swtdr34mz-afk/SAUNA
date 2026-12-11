@@ -45,6 +45,18 @@ HP/LP im Loop, Sättigung soft/hard + Symmetrie A/B, PUSH = Push-Pull, das läss
 - Firmware 1.1 des Originals: Voice Spread (haben wir), LFO 0,01–50 Hz (übernommen).
 - GUI-Referenz: Toms Foto vom 11.12. (Panel frontal auf schwarzem Grund).
 
+## Runde 3 (11.12.2026): Realismus – Tom will alles in die erste Version
+- EXCITER: STEAM (Original), REED (Rohrblatt-Tabelle, geschlossenes Ende), JET (Jet-Delay + Kubik; Phase der Kreuzung
+  analytisch kompensiert, Rest-Faktor 1,152 gemessen, dann Auto Tune), LIPS (resonante Lippe als Bandpass, Öffnung lässt
+  den Atem stoßweise durch; Rohr doppelt so lang, die Lippe wählt den Naturton). Pegel je Modus angeglichen (MG[]).
+- EMBOUCHURE (Biss / Jetlänge / Lippenspannung), BELL (Höhen-Abstrahlung, nur im Gehörten), BRASSINESS (Wellenaufsteilung:
+  Delay wird mit dem Druck kürzer), CHIFF (Anblasgeräusch durch den Steam-Filter), Atemrauschen reitet auf der Schwingung.
+- Artikulation: Zungenstoß nach Velocity, Legato = kurzer Atem-Einbruch statt Neueinsatz. VIBRATO koppelt Tonhöhe, Pegel und
+  Helligkeit, setzt nach dem Ansatz ein. ENSEMBLE: im Unison setzen die Stimmen zufällig 4–34 ms versetzt ein.
+- MPE: Bend-Bereich eigener Parameter (48), Slide ruht in der Mitte (bipolar), Standard: Druck/Breath → Steam,
+  Slide → Embouchure, Wheel → LPF (Überblasen). Osmose-Profil: im Plugin als Preset-Hinweis/Menü noch bauen.
+- Auto Tune merkt sich pro Exciter und Taste. Tests: jeder Exciter über 4 Oktaven ±15 Cent, Screaming je Exciter.
+
 ## Offen / nächste Schritte
 1. Toms Hörfeedback (Runde 1 = die 8 MP3s vom 11.12.) einarbeiten. Danach Init + 3 SIGNATURE (Poly, Pad, Bass) nach Recherche.
 2. JUCE-Plugin: Infrastruktur aus DROHNE übernehmen (CMake/JUCE 8, build.yml mit Mac nur bei Release/PR, Auto-Release, Mac-.pkg,

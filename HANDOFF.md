@@ -101,3 +101,8 @@ build-tests/demo out/    # WAVs pro Preset + Pegel/CPU
 - Idle: render() returns early when no voice, reverb asleep – ok.
 - Right-click host menu changes no parameter; pluginval strictness 8 (Linux VST3) SUCCESS.
 - NEW: auto tune looked every 24 control steps regardless of rate → at 192 kHz too slow, REED/LIPS +19 c. Now every ~8 ms at any rate; test `sample rates` (44.1/96/192 kHz, every exciter) catches it.
+
+## 11.12.2026 late
+- Wood cheeks: stained oak like the original photos (colour measured, pale pores), tint overlay removed.
+- LFO SELECT looked see-through: ledDot left a translucent colour set, drawImage took its opacity. paintKnob now sets opacity 1.
+- Preset order: Init, KESSELDRUCK (opens with it), HOT STONES, AUFGUSS. Tests/demo look presets up by name.

@@ -1,6 +1,8 @@
 # Changes
 
 ## Unreleased
+- The plugin: a panel laid out like the original, a STUDIO page for the exciters and the expression matrix
+- Init and three SIGNATURE sounds: HOT STONES, AUFGUSS, KESSELDRUCK
 - Physical modelling engine: steam generator, pipe with push-pull, saturation, stiffness, split and polarity
 - Auto tune: oscillating pipes stay in tune across the keyboard
 - Reverberator: a lush plate-style tank with diffusion and spin, up to cathedral-size tails

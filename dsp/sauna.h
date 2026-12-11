@@ -38,6 +38,9 @@ void paramText(int i, float v, char *out, int n);
 constexpr int NV = 8;
 constexpr int NLFODEST = 15;
 const char *lfoDestName(int d);
+constexpr int NSYNC = 12;
+const char *syncName(int i);   /* the divisions SPEED picks when an LFO is synced */
+int syncIndex(float speed);
 
 enum Src { SRC_WHEEL, SRC_PRESS, SRC_BREATH, SRC_SLIDE, NSRC };
 
@@ -63,6 +66,7 @@ class Engine
     void polyPressure(int ch, int note, float v);
     void controller(int ch, int cc, float v);    /* 0..1 */
     void allNotesOff();
+    void setTempo(double bpm);                   /* the host's tempo (LFO SYNC) */
 
     void render(float *outL, float *outR, int n);  /* replaces */
     int activeVoices() const;

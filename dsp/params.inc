@@ -68,7 +68,8 @@ P(L##n##_DEST, "l" #n "_dest", "LFO" #n " Dest", 0.0f, 14.0f, 0.0f, I) \
 P(L##n##_DELAY,"l" #n "_delay","LFO" #n " Delay",0.0f, 1.0f, 0.0f, C) \
 P(L##n##_SPEED,"l" #n "_speed","LFO" #n " Speed",0.0f, 1.0f, 0.45f, C) \
 P(L##n##_SHAPE,"l" #n "_shape","LFO" #n " Shape",0.0f, 1.0f, 0.0f, C) \
-P(L##n##_AMT,  "l" #n "_amt",  "LFO" #n " Amount",0.0f, 1.0f, 0.0f, C)
+P(L##n##_AMT,  "l" #n "_amt",  "LFO" #n " Amount",0.0f, 1.0f, 0.0f, C) \
+P(L##n##_SYNC, "l" #n "_sync", "LFO" #n " Sync",  0.0f, 1.0f, 0.0f, S)
 LFO(1) LFO(2) LFO(3) LFO(4) LFO(5)
 #undef LFO
 /* EXPRESSION: wheel, pressure, breath, slide onto steam, pipe pitch, LPF, HPF, reverb mix, embouchure.

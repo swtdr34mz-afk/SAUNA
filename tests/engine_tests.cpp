@@ -98,8 +98,10 @@ int main()
         CHECK(e.sleeping(), "%s: not asleep after the tail", presetName(p));
     }
     /* in tune: the blown presets (auto tune) and the pluck (static compensation), across the keyboard */
-    for (int p : {0, 1, 2, 3, 4, 6}) {
+    for (int p = 0; p < numPresets(); ++p) {
         for (int note : {45, 57, 69, 81}) {
+            if (p == 1 || (p == 3 && note > 70))   /* (HOT STONES: a bell, its own partials; the bass: low) */
+                continue;
             Engine e;
             e.prepare(SR, 256);
             load(e, p);
@@ -108,7 +110,7 @@ int main()
             for (int k = 0; k < 5; ++k)
                 e.setParam(L1_DEST + k * (L2_DEST - L1_DEST), 0);
             e.noteOn(0, note, 0.8f);
-            run(e, p == 4 ? SR / 20 : SR * 3 / 4);
+            run(e, SR * 3 / 4);
             auto x = run(e, SR / 6);
             float want = 440.0f * std::pow(2.0f, (note - 69) / 12.0f);
             float c = 1200.0f * std::log2(heardHz(x, want) / want);

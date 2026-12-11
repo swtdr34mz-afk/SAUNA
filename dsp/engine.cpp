@@ -324,6 +324,14 @@ struct Reverb {
 };
 }
 
+static const float SYNC_BEATS[NSYNC] = {16.0f, 8.0f, 4.0f, 2.0f, 1.0f, 2.0f / 3.0f, 0.5f, 1.0f / 3.0f, 0.25f, 1.0f / 6.0f, 0.125f, 0.0625f};
+const char *syncName(int i)
+{
+    static const char *n[NSYNC] = {"4 BARS", "2 BARS", "1 BAR", "1/2", "1/4", "1/4T", "1/8", "1/8T", "1/16", "1/16T", "1/32", "1/64"};
+    return i >= 0 && i < NSYNC ? n[i] : "?";
+}
+int syncIndex(float speed) { return std::max(0, std::min(NSYNC - 1, (int)(speed * NSYNC))); }
+
 const char *lfoDestName(int d)
 {
     static const char *n[NLFODEST] = {"OFF",   "STEAM", "DC/NOISE", "NOISE CUT", "PITCH", "PUSH",   "SATURATION", "SYMMETRY",
@@ -351,6 +359,7 @@ struct Engine::Impl {
     Voice v[NV];
     Lfo lfo[5];
     float lfoFade = 1.0f, lfoTime = 0.0f;
+    double bpm = 120.0;
     Reverb rev;
     float wheel = 0.0f, breath = 0.0f, chPress = 0.0f, chSlide = 0.5f, chBend = 0.0f;
     bool sustain = false;
@@ -1012,6 +1021,8 @@ struct Engine::Impl {
         for (int k = 0; k < 5; ++k) {
             int dest = (int)std::lround(p[L1_DEST + k * st]);
             float hz = logmap(p[L1_SPEED + k * st], 0.01f, 50.0f);   /* as firmware 1.1: 0.01 .. 50 Hz */
+            if (p[L1_SYNC + k * st] > 0.5f)   /* SYNC: SPEED picks a division of the host's beat */
+                hz = (float)(bpm / 60.0) / SYNC_BEATS[syncIndex(p[L1_SPEED + k * st])];
             lfo[k].advance(hz, dt);
             if (dest <= 0 || dest >= NLFODEST)
                 continue;
@@ -1186,6 +1197,7 @@ void Engine::allNotesOff()
         }
 }
 void Engine::render(float *l, float *r, int n) { d->render(l, r, n); }
+void Engine::setTempo(double bpm) { d->bpm = bpm > 20.0 && bpm < 999.0 ? bpm : 120.0; }
 int Engine::activeVoices() const
 {
     int k = 0;

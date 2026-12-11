@@ -57,6 +57,22 @@ HP/LP im Loop, Sättigung soft/hard + Symmetrie A/B, PUSH = Push-Pull, das läss
   Slide → Embouchure, Wheel → LPF (Überblasen). Osmose-Profil: im Plugin als Preset-Hinweis/Menü noch bauen.
 - Auto Tune merkt sich pro Exciter und Taste. Tests: jeder Exciter über 4 Oktaven ±15 Cent, Screaming je Exciter.
 
+## Plugin + GUI (11.12.2026, abends)
+- JUCE-Plugin steht: src/PluginProcessor.* (Parameter in echten Einheiten, MPE-Kanäle, PLAY = C3 halten, Meter, Presets .sna in
+  Documents/SAUNA/Presets, Import/Ordner/Speichern im Display-Menü), src/PluginEditor.* (Panel 1600 x 990, Layout 1:1 nach dem Foto
+  des Originals vermessen: Faktor 1600/2440 auf Fotopixel), src/ui/SaunaUi.* (Michroma als Panel-Schrift, OFL; 7-lappige Glanzknöpfe als
+  Höhenfeld-Render, drehen sich als Ganzes, 10 Bilder pro 51,4°-Periode, Lampe links; Tasten mit roter LED; OLED hinter Rauchglas).
+  Infrastruktur aus DROHNE (Workflows, .pkg, swtd-remote, SectionZoom, WindowSize, SwtdHelp).
+- STUDIO-Taste (zwischen den Encodern) klappt die linke Panelhälfte um: EXCITER (STEAM/REED/JET/LIPS + EMBOUCHURE, BELL, BRASSINESS,
+  CHIFF), PIPE (Diffusion, Comp, Voice Spread, SYM B), EXPRESSION-Matrix 4 x 6, PLAYING (Vibrato, Bend-Bereiche).
+- Belegung: EXT./W-Platz = MPE-Taste, TUNE-Taste = Auto Tune, SYNC = LFO auf Host-Tempo, LFO SELECT wählt, welche LFO die vier Knöpfe
+  stellen; Ziel per Klick aufs Display. Encoder links = Programm (Klick: Liste), rechts = Exciter (Klick: STUDIO).
+- Factory: Init + 3 SIGNATURE (HOT STONES Poly, AUFGUSS Pad, KESSELDRUCK Bass). tools/demo/signature.cpp rendert sie.
+- Screenshot: `cmake -B b -DSAUNA_SNAPSHOT=ON && cmake --build b --target SaunaShot && xvfb-run -a -s "-screen 0 1920x1080x24"
+  b/SaunaShot_artefacts/Release/SaunaShot out.png 1.0 <programm> <studio 0/1>` (ZOOM=n: eine Sektion).
+- Noch offen für den Release: Manual auf der Homepage (tools/manuals/content.py, Slug sauna) + Tooltips daraus, Welcome-Card,
+  Homepage-Karte, Feinschliff der Knopf-Optik nach Toms Blick, Osmose-Test (MPE-Bend 48 Standard).
+
 ## Offen / nächste Schritte
 1. Toms Hörfeedback (Runde 1 = die 8 MP3s vom 11.12.) einarbeiten. Danach Init + 3 SIGNATURE (Poly, Pad, Bass) nach Recherche.
 2. JUCE-Plugin: Infrastruktur aus DROHNE übernehmen (CMake/JUCE 8, build.yml mit Mac nur bei Release/PR, Auto-Release, Mac-.pkg,

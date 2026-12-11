@@ -147,6 +147,28 @@ int main()
         CHECK(finite(x) && finite(r) && peak(x) <= 0.708f && peak(r) <= 0.708f, "exciter %d screaming: peak %.3f", m,
               std::max(peak(x), peak(r)));
     }
+    /* other sample rates: every exciter in tune, finite, under the ceiling, and quiet afterwards */
+    for (int rate : {44100, 96000, 192000}) {
+        for (int m = 0; m < 4; ++m) {
+            Engine e;
+            e.prepare(rate, 512);
+            e.setParam(R_BYPASS, 1);
+            e.setParam(V_DETUNE, 0);
+            e.setParam(P_EXCITER, (float)m);
+            e.noteOn(0, 57, 0.8f);
+            std::vector<float> x, l(512), r(512);
+            for (int s = 0; s < rate * 6 / 5; s += 512) {
+                e.render(l.data(), r.data(), 512);
+                if (s >= rate)
+                    x.insert(x.end(), l.begin(), l.end());
+            }
+            /* (heardHz counts at 48 kHz: scale the answer) */
+            float hz = heardHz(x, 220.0f * 48000.0f / (float)rate) * (float)rate / 48000.0f;
+            float c = 1200.0f * std::log2(hz / 220.0f);
+            CHECK(finite(x) && peak(x) <= 0.708f && peak(x) > 0.02f, "%d Hz exciter %d: peak %.3f", rate, m, peak(x));
+            CHECK(std::fabs(c) < 15.0f, "%d Hz exciter %d: %+.1f cents", rate, m, c);
+        }
+    }
     /* any block size renders the same */
     {
         std::vector<float> ref;

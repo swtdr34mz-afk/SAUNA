@@ -92,3 +92,12 @@ HP/LP im Loop, Sättigung soft/hard + Symmetrie A/B, PUSH = Push-Pull, das läss
 cmake -S tests -B build-tests && cmake --build build-tests && build-tests/engine_tests
 build-tests/demo out/    # WAVs pro Preset + Pegel/CPU
 ```
+
+## Bug check against the known release bugs (11.12.2026)
+- FL close hang: no statics alive (knob pool, coat/glint caches, fonts freed in Resources dtor, ImageCache released) – ok.
+- Crackle on knob moves: loop coefficients, push, volume, diffusion (20 ms, fractional), mix/master and the whole reverb (200 ms glide) now smoothed per sample. Sweep test /tmp/clicks: only Tune (semitone steps), LIPS embouchure (natural register jump) left.
+- Start size / saved scale: 4K → 100 %, 1366×768 → 869×538; remembered size clamped to screen – ok.
+- Knobs rotate as a whole (pre-rendered 36 angles), GUI CPU low (background cached per page/scale, knob pictures on ThreadPool(2)).
+- Idle: render() returns early when no voice, reverb asleep – ok.
+- Right-click host menu changes no parameter; pluginval strictness 8 (Linux VST3) SUCCESS.
+- NEW: auto tune looked every 24 control steps regardless of rate → at 192 kHz too slow, REED/LIPS +19 c. Now every ~8 ms at any rate; test `sample rates` (44.1/96/192 kHz, every exciter) catches it.

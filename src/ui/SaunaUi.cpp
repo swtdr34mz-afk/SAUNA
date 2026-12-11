@@ -596,5 +596,6 @@ Resources::~Resources()
     delete store;
     store = nullptr;
     juce::Typeface::clearTypefaceCache();
+    juce::ImageCache::releaseUnusedImages();
 }
 } // namespace sui

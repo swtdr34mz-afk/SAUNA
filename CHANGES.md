@@ -8,6 +8,7 @@
 - Stays in tune at every sample rate up to 192 kHz
 - No CPU use while nothing plays
 - Look-ahead limiter: big rooms and filter sweeps stay clean, no crackle at the ceiling
+- No click when the last key is let go: the pipe eases from its decay into its release
 - Reverb level evened out, so a bigger room is not much louder
 - Stained oak cheeks with open pale pores, as on the original
 - LFO SELECT knob drawn solid

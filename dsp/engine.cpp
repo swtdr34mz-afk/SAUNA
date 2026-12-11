@@ -194,7 +194,7 @@ struct Voice {
     int dLen = 8;
     float dg = 0.0f, drift = 0.0f;
     /* what the loop uses, sample by sample, gliding to the control step's targets (no zipper, no clicks when turned) */
-    float cLpA = 1.0f, cHpB = 0.99f, cNg = 0.1f, cNa = 0.1f, cPush = 0.0f, cVol = 0.5f, cDg = 0.0f, cDLen = 8.0f;
+    float cLpA = 1.0f, cHpB = 0.99f, cNg = 0.1f, cNa = 0.1f, cPush = 0.0f, cVol = 0.5f, cDg = 0.0f, cDLen = 8.0f, cFb = 0.0f;
 };
 
 /* THE REVERBERATOR: a figure-of-eight plate tank (Dattorro's topology) - input diffusion, two cross-fed halves,
@@ -697,6 +697,8 @@ struct Engine::Impl {
         float t60 = (x.gate || x.sustained ? decT : relT) * std::pow(2.0f, -p[P_DECKEY] * (x.pitch - 60.0f) / 12.0f);
         float loopLen = period;
         x.fb = std::min(std::pow(10.0f, -3.0f * loopLen / (t60 * vsr)), 0.99995f);
+        if (!x.active || x.age < 2)
+            x.cFb = x.fb;
         x.push = pm(P_PUSH, 5) * 1.4f;
         x.satH = pm(P_SAT, 6);
         float sym = pm(P_SYM, 7);
@@ -760,6 +762,7 @@ struct Engine::Impl {
             x.cPush += (x.push - x.cPush) * sm;
             x.cVol += (x.vol - x.cVol) * sm;
             x.cDg += (x.dg - x.cDg) * smD;
+            x.cFb += (x.fb - x.cFb) * smD;   /* (the key let go: the pipe's decay eases over, never a step in the loop) */
             x.cDLen += ((float)x.dLen - x.cDLen) * smD;
             /* steam: DC and filtered noise */
             float nz = x.rng.bi();
@@ -791,22 +794,22 @@ struct Engine::Impl {
                 float yb = x.db.read(std::max(1.0f, lb - 1.0f));
                 const float c = 0.83f, s = 0.557f;   /* the two halves coupled (a rotation, no loss) */
                 o = c * yb + s * ya;
-                bOut = (c * ya - s * yb) * x.fb;
+                bOut = (c * ya - s * yb) * x.cFb;
             } else
                 o = x.da.read(std::max(1.0f, readL));
             float z;
             switch (x.mode) {
             case 1: {   /* REED: the pressure across the reed opens or closes it */
-                float pd = -0.95f * x.fb * o - steam;
+                float pd = -0.95f * x.cFb * o - steam;
                 float rt = clampf(x.reedOff + x.reedSlope * pd, -1.0f, 1.0f);
                 z = steam + pd * rt;
                 break;
             }
             case 2: {   /* JET: the air sheet crosses the mouth, a little late, and flips around the edge */
-                float pd = 1.4f * steam + 0.5f * x.fb * o;   /* the bore's return arrives inverted at the open mouth */
+                float pd = 1.4f * steam + 0.5f * x.cFb * o;   /* the bore's return arrives inverted at the open mouth */
                 x.dj.push(pd);
                 float jo = x.dj.read(std::max(1.0f, x.jetLen - 1.0f));
-                z = clampf(jo * (jo * jo - 1.0f), -1.0f, 1.0f) - 0.5f * x.fb * o;
+                z = clampf(jo * (jo * jo - 1.0f), -1.0f, 1.0f) - 0.5f * x.cFb * o;
                 break;
             }
             case 3: {   /* LIPS: the lips are a resonance of their own, driven by the pressure in the mouthpiece;
@@ -817,10 +820,10 @@ struct Engine::Impl {
                 x.lz2 = x.lz1;
                 x.lz1 = y;
                 float open = clampf(0.5f + 2.0f * y, 0.0f, 1.0f);
-                z = steam * open + 0.85f * x.fb * o;
+                z = steam * open + 0.85f * x.cFb * o;
                 break;
             }
-            default: z = x.fb * x.pol * o + steam + x.cPush * x.gen * x.pol * o;
+            default: z = x.cFb * x.pol * o + steam + x.cPush * x.gen * x.pol * o;
             }
             /* the loop filters */
             float hy = x.cHpB * (x.hpY + z - x.hpX);

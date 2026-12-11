@@ -121,9 +121,42 @@ static void bigRoomSweep()
         }
 }
 
+/* the reported click when the last key is let go: the pipe's decay switched from DECAY to RELEASE in one step.
+   Every exciter, KESSELDRUCK's mono glide, filter wide open: the release no rougher than the held note */
+static void releaseClick()
+{
+    for (int ex = 0; ex < 4; ++ex) {
+        Engine e;
+        e.prepare(SR, 256);
+        load(e, 1);
+        e.setParam(P_EXCITER, (float)ex);
+        e.setParam(P_LPF, PARAMS[P_LPF].max);
+        e.setParam(R_BYPASS, 1);
+        std::vector<float> l(64), r(64);
+        float p1 = 0, p2 = 0, p3 = 0;
+        double held = 0, rel = 0;
+        const int on2 = SR, off = SR * 3;
+        e.noteOn(0, 40, 0.9f);
+        for (int s = 0; s < SR * 4; s += 64) {
+            if (s == on2) e.noteOn(0, 47, 0.9f);
+            if (s == off) { e.noteOff(0, 40); e.noteOff(0, 47); }
+            e.render(l.data(), r.data(), 64);
+            for (int i = 0; i < 64; ++i) {
+                float d3 = l[i] - 3 * p1 + 3 * p2 - p3;
+                p3 = p2; p2 = p1; p1 = l[i];
+                int t = s + i;
+                if (t > on2 + SR / 2 && t < off) held = std::max(held, (double)std::fabs(d3));
+                if (t >= off && t < off + SR / 10) rel = std::max(rel, (double)std::fabs(d3));
+            }
+        }
+        CHECK(rel < held * 1.3 + 0.002, "exciter %d: click on release %.4f vs held %.4f", ex, rel, held);
+    }
+}
+
 int main()
 {
     bigRoomSweep();
+    releaseClick();
     /* every preset: finite, under -3 dBFS, makes sound, and the voices end after the release */
     for (int p = 0; p < numPresets(); ++p) {
         Engine e;

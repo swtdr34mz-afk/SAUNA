@@ -17,6 +17,7 @@ namespace
 constexpr float PI = 3.14159265358979f, TWO_PI = 6.28318530717959f;
 constexpr int CR = 16;                    /* control rate */
 constexpr float CEIL = 0.7f;              /* -3.1 dBFS */
+constexpr float LIM = 0.62f, KNEE = 0.64f;   /* (the limiter holds the peaks under the knee: the soft ceiling only for strays) */
 constexpr int NAP = 4;                    /* stiffness allpasses */
 constexpr int OS = 2;                     /* voice oversampling */
 constexpr int NDEC = 47;                  /* the decimator's taps (half-band) */
@@ -401,6 +402,10 @@ struct Engine::Impl {
     int stack[16] = {}, nstack = 0;   /* mono / unison: held notes */
     /* output */
     float dcL = 0, dcR = 0, dcxL = 0, dcxR = 0, limEnv = 0, hfL = 0, hfR = 0, hfEnv = 0;
+    /* the limiter looks 1 ms ahead: the gain is down before the peak arrives, never a jump in the wave */
+    int LA = 48, laPos = 0;
+    std::vector<float> laL, laR;
+    float limT = 1.0f, limG = 1.0f, limAtt = 0.08f, limRel = 0.0001f;
     float revMixMod = 0.0f, sizeMod = 0.0f, volMod = 0.0f;
     float revMixS = 0.25f, wetS = 0.38f, dryS = 0.92f, masterS = 0.79f;
     std::vector<float> bufL, bufR;
@@ -420,6 +425,12 @@ struct Engine::Impl {
         vsr = sr * OS;
         smooth2ms = 1.0f - std::exp(-1.0f / (0.002f * vsr));
         smooth20ms = 1.0f - std::exp(-1.0f / (0.02f * vsr));
+        LA = std::max(8, (int)std::lround(0.001 * sr));
+        laL.assign((size_t)LA, 0.0f);
+        laR.assign((size_t)LA, 0.0f);
+        laPos = 0;
+        limAtt = 1.0f - std::exp(-4.0f / (float)LA);              /* (98 % there within the look-ahead) */
+        limRel = 1.0f - std::exp(-1.0f / (0.25f * (float)sr));     /* (a quarter second back up) */
         tuneEvery = std::max(24, (int)(0.008f * sr / (float)CR));   /* (auto tune: a look every 8 ms or so, at any rate) */
         smooth1ms = 1.0f - std::exp(-1.0f / (0.005f * vsr));   /* (the pipe's length: 5 ms, a pitch never jumps) */
         int maxLen = (int)(vsr / 7.0f) + 64;   /* down to ~7 Hz */
@@ -469,6 +480,10 @@ struct Engine::Impl {
         rev.clear();
         nstack = 0;
         dcL = dcR = dcxL = dcxR = limEnv = hfL = hfR = hfEnv = 0.0f;
+        std::fill(laL.begin(), laL.end(), 0.0f);
+        std::fill(laR.begin(), laR.end(), 0.0f);
+        laPos = 0;
+        limT = limG = 1.0f;
         ctl = 0;
     }
 
@@ -1123,8 +1138,8 @@ struct Engine::Impl {
             if (runRev) {
                 float wl, wr;
                 rev.run(a, b, wl, wr, p[R_SPREAD]);
-                a = a * dry + wl * wet * 1.4f;
-                b = b * dry + wr * wet * 1.4f;
+                a = a * dry + wl * wet * 1.0f;
+                b = b * dry + wr * wet * 1.0f;
             }
             a *= master;
             b *= master;
@@ -1144,15 +1159,21 @@ struct Engine::Impl {
             ya = hfL + hl * hg;
             yb = hfR + hr * hg;
             float pk = std::max(std::fabs(ya), std::fabs(yb));
-            limEnv = pk > limEnv ? limEnv + 0.05f * (pk - limEnv) : limEnv * 0.99995f;
-            float g = limEnv > 0.6f ? 0.6f / limEnv : 1.0f;
-            ya *= g;
-            yb *= g;
+            const float need = pk > LIM ? LIM / pk : 1.0f;
+            limT = need < limT ? need : limT + (1.0f - limT) * limRel;
+            limG += (limT - limG) * limAtt;
+            const float da = laL[(size_t)laPos], db = laR[(size_t)laPos];
+            laL[(size_t)laPos] = ya;
+            laR[(size_t)laPos] = yb;
+            if (++laPos >= LA)
+                laPos = 0;
+            ya = da * limG;
+            yb = db * limG;
             auto soft = [](float x) {
                 float ax = std::fabs(x);
-                if (ax < 0.5f)
+                if (ax < KNEE)
                     return x;
-                float y = 0.5f + (CEIL - 0.5f) * ftanh((ax - 0.5f) / (CEIL - 0.5f));
+                float y = KNEE + (CEIL - KNEE) * ftanh((ax - KNEE) / (CEIL - KNEE));
                 return x < 0.0f ? -y : y;
             };
             ya = soft(ya);
@@ -1259,6 +1280,7 @@ void Engine::allNotesOff()
 }
 void Engine::render(float *l, float *r, int n) { d->render(l, r, n); }
 void Engine::setTempo(double bpm) { d->bpm = bpm > 20.0 && bpm < 999.0 ? bpm : 120.0; }
+int Engine::latency() const { return d->LA; }
 int Engine::activeVoices() const
 {
     int k = 0;

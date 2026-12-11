@@ -70,6 +70,7 @@ class Engine
 
     void render(float *outL, float *outR, int n);  /* replaces */
     int activeVoices() const;
+    int latency() const;   /* samples (the limiter's look-ahead) */
     bool sleeping() const;                       /* nothing plays, the reverb tail is gone */
 
     struct Impl;

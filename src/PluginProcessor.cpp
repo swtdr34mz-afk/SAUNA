@@ -143,6 +143,7 @@ bool SaunaProcessor::isBusesLayoutSupported(const BusesLayout &layouts) const
 void SaunaProcessor::prepareToPlay(double sampleRate, int samplesPerBlock)
 {
     engine.prepare(sampleRate, juce::jmax(16, samplesPerBlock));
+    setLatencySamples(engine.latency());
     fresh = true;
 }
 

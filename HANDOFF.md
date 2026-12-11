@@ -106,3 +106,4 @@ build-tests/demo out/    # WAVs pro Preset + Pegel/CPU
 - Wood cheeks: stained oak like the original photos (colour measured, pale pores), tint overlay removed.
 - LFO SELECT looked see-through: ledDot left a translucent colour set, drawImage took its opacity. paintKnob now sets opacity 1.
 - Preset order: Init, KESSELDRUCK (opens with it), HOT STONES, AUFGUSS. Tests/demo look presets up by name.
+- Crackle with KESSELDRUCK, huge room + filter sweep: output ran into the soft knee at 0.5 and the old limiter (0.4 ms attack on the peak envelope) moved the gain inside the wave. Now 1 ms look-ahead limiter at 0.62 (gain smoothed, latency reported), knee 0.64, reverb wet x1.0 instead of x1.4. Test bigRoomSweep.

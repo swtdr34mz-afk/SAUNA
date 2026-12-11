@@ -80,8 +80,50 @@ static bool finite(const std::vector<float> &x)
     return true;
 }
 
+/* the reported crackle: KESSELDRUCK in a huge room, the filters swept. The limiter must ride it smoothly
+   (no hard knee, no jumps): peaks under the soft ceiling's knee, the sweep no rougher than standing still */
+static void bigRoomSweep()
+{
+    int kd = -1;
+    for (int p = 0; p < numPresets(); ++p)
+        if (std::string(presetName(p)) == "KESSELDRUCK") kd = p;
+    CHECK(kd == 1, "KESSELDRUCK is not the sound the plugin opens with (%d)", kd);
+    for (int prm : {P_LPF, P_HPF})
+        for (int sweep = 0; sweep < 2; ++sweep) {
+            static double still[2];
+            Engine e;
+            e.prepare(SR, 512);
+            load(e, kd);
+            e.setParam(R_SIZE, 1.0f);
+            e.setParam(R_MIX, 0.85f);
+            e.setParam(P_LPF, PARAMS[P_LPF].max);
+            std::vector<float> l(512), r(512);
+            float p1 = 0, p2 = 0, p3 = 0;
+            double worst = 0, pk = 0;
+            const int N = SR * 6 / 512;
+            for (int b = 0; b < N; ++b) {
+                if (b % (SR / 512) == 0) e.noteOn(0, (b / (SR / 512)) % 2 ? 36 : 43, 1.0f);
+                if (sweep && b > N / 3) {
+                    float t = (float)(b - N / 3) / (float)(N - N / 3), x = 0.5f - 0.5f * std::cos(t * 6.2831853f * 3.0f);
+                    e.setParam(prm, PARAMS[prm].min + (PARAMS[prm].max - PARAMS[prm].min) * x);
+                }
+                e.render(l.data(), r.data(), 512);
+                for (int i = 0; i < 512; ++i) {
+                    float d3 = l[i] - 3 * p1 + 3 * p2 - p3;
+                    p3 = p2; p2 = p1; p1 = l[i];
+                    if (b > N / 3) worst = std::max(worst, (double)std::fabs(d3));
+                    pk = std::max(pk, (double)std::fabs(l[i]));
+                }
+            }
+            CHECK(pk < 0.64, "big room %s: peak %.3f into the soft ceiling", PARAMS[prm].name, pk);
+            if (!sweep) still[prm == P_HPF] = worst;
+            else CHECK(worst < still[prm == P_HPF] * 1.6 + 0.01, "big room %s sweep: rough %.3f vs %.3f", PARAMS[prm].name, worst, still[prm == P_HPF]);
+        }
+}
+
 int main()
 {
+    bigRoomSweep();
     /* every preset: finite, under -3 dBFS, makes sound, and the voices end after the release */
     for (int p = 0; p < numPresets(); ++p) {
         Engine e;

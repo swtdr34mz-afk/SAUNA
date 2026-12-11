@@ -7,6 +7,8 @@
 - Smooth, click-free knob moves everywhere, including the reverb size
 - Stays in tune at every sample rate up to 192 kHz
 - No CPU use while nothing plays
+- Look-ahead limiter: big rooms and filter sweeps stay clean, no crackle at the ceiling
+- Reverb level evened out, so a bigger room is not much louder
 - Stained oak cheeks with open pale pores, as on the original
 - LFO SELECT knob drawn solid
 - Auto tune: oscillating pipes stay in tune across the keyboard

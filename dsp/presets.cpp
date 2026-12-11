@@ -21,7 +21,7 @@ const Pre PRE[] = {
     {"Init", {{-1, 0}}},
     /* a flute: open pipe, breathy, pushed */
     {"Steam Flute",
-     {{S_MIX, 0.35f}, {N_CUT, 100}, {S_GAIN, 0.6f}, {P_PUSH, 0.45f}, {P_LPF, 26}, {P_HPF, -10}, {P_SAT, 0.15f},
+     {{S_MIX, 0.16f}, {N_CUT, 88}, {S_GAIN, 0.6f}, {P_PUSH, 0.45f}, {P_LPF, 26}, {P_HPF, -10}, {P_SAT, 0.15f},
       {S_ATT, 0.22f}, {S_REL, 0.38f}, {L1_DEST, 4}, {L1_SPEED, 0.52f}, {L1_AMT, 0.05f}, {L1_DELAY, 0.55f},
       {M_PRESS_GEN, 0.4f}, {M_WHEEL_LPF, 0.35f}, {R_MIX, 0.28f}, {-1, 0}}},
     /* a clarinet: closed pipe (polarity), reedy */
@@ -31,13 +31,13 @@ const Pre PRE[] = {
     /* a brass-ish horn: symmetry B (self phase modulation), harder */
     {"Rail Horn",
      {{S_MIX, 0.08f}, {S_GAIN, 0.75f}, {P_PUSH, 0.6f}, {P_LPF, 40}, {P_HPF, -6}, {P_SAT, 0.6f}, {P_SYM, 0.55f},
-      {P_SYMMODE, 1}, {S_ATT, 0.25f}, {S_DEC, 0.5f}, {S_SUS, 0.85f}, {S_REL, 0.3f}, {V_MODE, 2}, {V_DETUNE, 0.18f},
+      {P_SYMMODE, 1}, {P_DIFF, 0.12f}, {S_ATT, 0.25f}, {S_DEC, 0.5f}, {S_SUS, 0.85f}, {S_REL, 0.3f}, {V_MODE, 2}, {V_DETUNE, 0.18f},
       {R_MIX, 0.3f}, {R_SIZE, 0.55f}, {-1, 0}}},
     /* a plucked string: noise burst, no push, long feedback */
     {"Pluck",
      {{S_MIX, 1.0f}, {N_CUT, 110}, {N_ENV, 0.3f}, {S_GAIN, 0.8f}, {S_ATT, 0.0f}, {S_DEC, 0.12f}, {S_SUS, 0.0f},
       {S_REL, 0.1f}, {P_PUSH, 0.0f}, {P_DECAY, 0.62f}, {P_RELEASE, 0.35f}, {P_LPF, 44}, {P_HPF, -24}, {P_SAT, 0.1f},
-      {P_STIFF, 0.1f}, {S_VEL, 0.8f}, {R_MIX, 0.2f}, {-1, 0}}},
+      {P_STIFF, 0.1f}, {P_DIFF, 0.08f}, {S_VEL, 0.8f}, {R_MIX, 0.2f}, {-1, 0}}},
     /* a bell: split box, stiff, struck */
     {"Bell Split",
      {{S_MIX, 1.0f}, {N_CUT, 120}, {S_GAIN, 0.7f}, {S_ATT, 0.0f}, {S_DEC, 0.06f}, {S_SUS, 0.0f}, {S_REL, 0.05f},
@@ -45,7 +45,7 @@ const Pre PRE[] = {
       {P_STIFF, 0.45f}, {P_SAT, 0.05f}, {R_MIX, 0.35f}, {R_SIZE, 0.6f}, {-1, 0}}},
     /* an organ: slow breath, chords */
     {"Church Air",
-     {{S_MIX, 0.2f}, {S_GAIN, 0.55f}, {P_PUSH, 0.38f}, {P_LPF, 30}, {P_HPF, -12}, {P_SAT, 0.25f}, {S_ATT, 0.3f},
+     {{S_MIX, 0.07f}, {S_GAIN, 0.55f}, {P_PUSH, 0.38f}, {P_LPF, 30}, {P_HPF, -12}, {P_SAT, 0.25f}, {S_ATT, 0.3f},
       {S_REL, 0.45f}, {V_DETUNE, 0.12f}, {R_MIX, 0.45f}, {R_SIZE, 0.75f}, {R_SPIN, 0.5f}, {-1, 0}}},
     /* a drone: noise-heavy, overblown by an LFO on the LPF */
     {"Cloud Wisp",

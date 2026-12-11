@@ -6,6 +6,7 @@
 #include <cmath>
 #include <cstdio>
 #include <cstring>
+#include <cstdlib>
 #include <string>
 #include <vector>
 
@@ -52,8 +53,21 @@ int main(int argc, char **argv)
     const int sr = 48000, B = 256;
     /* a phrase: a melody, then a chord, then a low note held long */
     std::vector<Ev> ev;
+    bool pad = getenv("DEMO_PAD") != nullptr;
     int mel[] = {62, 65, 69, 67, 65, 64, 62};
     float t = 0.1f;
+    if (pad) {   /* long chords and a slow line on top, like the reference recordings */
+        int ch[3][4] = {{50, 57, 60, 64}, {48, 55, 59, 64}, {45, 52, 57, 60}};
+        for (int c = 0; c < 3; ++c) {
+            for (int m : ch[c]) {
+                ev.push_back({t, 1, m, 0.7f});
+                ev.push_back({t + 5.6f, 0, m, 0});
+            }
+            ev.push_back({t + 1.5f, 1, ch[c][3] + 7, 0.6f});
+            ev.push_back({t + 4.5f, 0, ch[c][3] + 7, 0});
+            t += 6.0f;
+        }
+    } else {
     for (int m : mel) {
         ev.push_back({t, 1, m, 0.8f});
         ev.push_back({t + 0.42f, 0, m, 0});
@@ -67,7 +81,8 @@ int main(int argc, char **argv)
     t += 3.0f;
     ev.push_back({t, 1, 38, 0.9f});
     ev.push_back({t + 2.5f, 0, 38, 0});
-    float len = t + 5.5f;
+    }
+    float len = t + (pad ? 9.0f : 5.5f);
     std::vector<float> L, R, bl(B), br(B);
     double tot = 0.0, totLen = 0.0;
     for (int pi = 0; pi < numPresets(); ++pi) {
@@ -77,6 +92,12 @@ int main(int argc, char **argv)
         presetValues(pi, v);
         for (int k = 0; k < NPARAMS; ++k)
             e.setParam(k, v[k]);
+        if (pad) {
+            e.setParam(R_MIX, 0.62f);
+            e.setParam(R_SIZE, 0.82f);
+            e.setParam(R_SPIN, 0.6f);
+            e.setParam(R_SPREAD, 1.0f);
+        }
         int N = (int)(len * sr);
         L.assign(N, 0);
         R.assign(N, 0);
@@ -92,7 +113,7 @@ int main(int argc, char **argv)
             }
             /* a little wheel in the held low note: overblowing */
             float tt = (float)s / sr;
-            e.controller(0, 1, tt > t && tt < t + 2.5f ? std::fmin(1.0f, (tt - t) * 0.5f) : 0.0f);
+            e.controller(0, 1, !pad && tt > t && tt < t + 2.5f ? std::fmin(1.0f, (tt - t) * 0.5f) : 0.0f);
             int n = std::min(B, N - s);
             e.render(bl.data(), br.data(), n);
             std::memcpy(&L[s], bl.data(), n * 4);

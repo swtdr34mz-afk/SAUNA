@@ -18,6 +18,8 @@ constexpr float PI = 3.14159265358979f, TWO_PI = 6.28318530717959f;
 constexpr int CR = 16;                    /* control rate */
 constexpr float CEIL = 0.7f;              /* -3.1 dBFS */
 constexpr int NAP = 4;                    /* stiffness allpasses */
+constexpr int OS = 2;                     /* voice oversampling */
+constexpr int NDEC = 47;                  /* the decimator's taps (half-band) */
 
 inline float clampf(float x, float lo, float hi) { return x < lo ? lo : x > hi ? hi : x; }
 inline float ftanh(float x)
@@ -180,78 +182,138 @@ struct Voice {
     bool tuneOn = false;
     float corr = 1.0f, tunePeriod = 100.0f;
     int tuneTick = 0;
+    /* diffusion allpass, decimator, drift */
+    Delay dap;
+    int dLen = 8;
+    float dg = 0.0f, drift = 0.0f;
 };
 
+/* THE REVERBERATOR: a figure-of-eight plate tank (Dattorro's topology) - input diffusion, two cross-fed halves,
+   their first allpasses swept by a slow sine AND a slow random wander (SPIN: the detuning that makes it full),
+   highs damped inside the loop (TREBLE), lows kept or let go (BASS), SIZE scales every length and the decay. */
 struct Reverb {
-    static constexpr int N = 8;
-    Delay d[N];
-    float len[N] = {}, g[N] = {}, lp[N] = {}, ls[N] = {}, ph[N] = {}, rate[N] = {};
-    float hiA = 0.5f, loA = 0.05f, loG = 1.0f, spin = 0.0f, energy = 0.0f;
-    int quiet = 0;
+    static constexpr float BASE = 29761.0f;   /* the lengths below are in samples at this rate */
+    Delay pre, in[4], ap1[2], d1[2], ap2[2], d2[2];
+    float inG[4] = {0.75f, 0.75f, 0.625f, 0.625f};
+    int inLen[4] = {142, 107, 379, 277};
+    float k = 1.0f, scale = 1.0f, decay = 0.5f, hiA = 0.5f, loA = 0.01f, loKeep = 1.0f, bw = 0.9995f;
+    float bwZ = 0.0f, damp[2] = {}, lo[2] = {}, fb[2] = {};
+    float ph[2] = {0.0f, 0.37f}, rate = 0.0f, depth = 0.0f, wander[2] = {}, wanderTo[2] = {}, energy = 0.0f;
+    int quiet = 0, wanderTick = 0;
     bool asleep = true;
+    Rng rng;
+    float L1[2], Ld1[2], L2[2], Ld2[2];   /* the current lengths */
     void init(float sr)
     {
-        for (int i = 0; i < N; ++i) {
-            d[i].init((int)(sr * 0.5f) + 64);
-            ph[i] = (float)i / N;
-            rate[i] = (0.11f + 0.093f * (float)i) / sr;
+        k = sr / BASE;
+        const float maxScale = 4.0f;
+        pre.init((int)(0.12f * sr) + 8);
+        for (int i = 0; i < 4; ++i)
+            in[i].init((int)(inLen[i] * k * maxScale) + 8);
+        const int a1[2] = {672, 908}, dd1[2] = {4453, 4217}, a2[2] = {1800, 2656}, dd2[2] = {3720, 3163};
+        for (int s = 0; s < 2; ++s) {
+            ap1[s].init((int)((a1[s] + 64) * k * maxScale) + 8);
+            d1[s].init((int)(dd1[s] * k * maxScale) + 8);
+            ap2[s].init((int)(a2[s] * k * maxScale) + 8);
+            d2[s].init((int)(dd2[s] * k * maxScale) + 8);
         }
+        rng.s = 0xdeadbeefu;
     }
     void clear()
     {
-        for (int i = 0; i < N; ++i) {
-            d[i].clear();
-            lp[i] = ls[i] = 0.0f;
+        pre.clear();
+        for (auto &x : in)
+            x.clear();
+        for (int s = 0; s < 2; ++s) {
+            ap1[s].clear();
+            d1[s].clear();
+            ap2[s].clear();
+            d2[s].clear();
+            damp[s] = lo[s] = fb[s] = 0.0f;
         }
+        bwZ = 0.0f;
         energy = 0.0f;
         asleep = true;
     }
-    void set(float sr, float size, float spinP, float low, float high)
+    void set(float sr, float size, float spin, float low, float high)
     {
-        static const float base[N] = {37.1f, 41.3f, 47.9f, 53.3f, 59.9f, 67.1f, 73.7f, 79.3f};
-        float scale = logmap(size, 0.35f, 4.2f);
-        float t60 = logmap(size, 0.5f, 28.0f);
-        for (int i = 0; i < N; ++i) {
-            len[i] = std::min(base[i] * 0.001f * scale * sr, (float)d[i].size() - 40.0f);
-            g[i] = std::pow(10.0f, -3.0f * len[i] / (t60 * sr));
+        /* SIZE: from a small room to a cathedral and beyond (the original: 2.6 m .. 666 m) */
+        scale = logmap(size, 0.4f, 3.9f);
+        float t60 = logmap(size, 0.5f, 45.0f);
+        const float a1[2] = {672, 908}, dd1[2] = {4453, 4217}, a2[2] = {1800, 2656}, dd2[2] = {3720, 3163};
+        float loop = 0.0f;
+        for (int s = 0; s < 2; ++s) {
+            L1[s] = a1[s] * k * scale;
+            Ld1[s] = dd1[s] * k * scale;
+            L2[s] = a2[s] * k * scale;
+            Ld2[s] = dd2[s] * k * scale;
+            loop += L1[s] + Ld1[s] + L2[s] + Ld2[s];
         }
-        hiA = 1.0f - std::exp(-TWO_PI * logmap(high, 900.0f, 16000.0f) / sr);
-        loA = 1.0f - std::exp(-TWO_PI * 250.0f / sr);
-        loG = 0.55f + 0.5f * low;         /* how much of the lows stays each pass (relative) */
-        spin = spinP * 0.0035f * sr;      /* up to 3.5 ms of wobble */
+        /* four decay multipliers per trip round the whole figure of eight */
+        decay = std::min(std::pow(10.0f, -0.75f * loop / (t60 * sr)), 0.995f);
+        hiA = 1.0f - std::exp(-TWO_PI * logmap(high, 1200.0f, 14000.0f) / sr);
+        loA = 1.0f - std::exp(-TWO_PI * 220.0f / sr);
+        loKeep = 0.82f + 0.2f * low;   /* how much of the lows survives each pass, against the rest */
+        rate = logmap(spin, 0.12f, 0.9f) / sr;
+        depth = spin * 14.0f * k * std::sqrt(scale);
+        bw = 1.0f - std::exp(-TWO_PI * 11000.0f / sr);
+    }
+    static float allpass(Delay &d, float x, float len, float g)
+    {
+        float y = d.read(std::max(1.0f, len - 1.0f));
+        float v = x + g * y;
+        d.push(v);
+        return y - g * v;
     }
     void run(float inL, float inR, float &oL, float &oR, float width)
     {
-        float y[N];
-        for (int i = 0; i < N; ++i) {
-            ph[i] += rate[i];
-            if (ph[i] >= 1.0f)
-                ph[i] -= 1.0f;
-            float m = spin * (0.5f + 0.5f * std::sin(TWO_PI * ph[i]));
-            float v = d[i].read(len[i] + m + 1.0f);
-            lp[i] += hiA * (v - lp[i]);                       /* the highs die out */
-            ls[i] += loA * (lp[i] - ls[i]);                   /* the lows: kept more or less */
-            float lows = ls[i] * std::min(loG, 1.02f);
-            y[i] = (lp[i] - ls[i] + lows) * g[i];
+        /* the input: mono, band-limited, through four short diffusers */
+        float x = 0.5f * (inL + inR);
+        pre.push(x);
+        x = pre.read(std::max(1.0f, 0.012f * k * BASE * std::min(scale, 2.0f)));
+        bwZ += bw * (x - bwZ);
+        x = bwZ;
+        for (int i = 0; i < 4; ++i)
+            x = allpass(in[i], x, inLen[i] * k * std::min(scale, 1.6f), inG[i]);
+        /* the slow movement */
+        for (int s = 0; s < 2; ++s) {
+            ph[s] += rate * (s ? 1.13f : 1.0f);
+            if (ph[s] >= 1.0f)
+                ph[s] -= 1.0f;
+            wander[s] += 0.00003f * (wanderTo[s] - wander[s]);
         }
-        /* Householder mix: x - 2/N * sum */
-        float s = 0.0f;
-        for (int i = 0; i < N; ++i)
-            s += y[i];
-        s *= 2.0f / N;
+        if (++wanderTick >= 6000) {
+            wanderTick = 0;
+            for (float &w : wanderTo)
+                w = rng.bi();
+        }
         float e = 0.0f;
-        for (int i = 0; i < N; ++i) {
-            float in = (i & 1) ? inR : inL;
-            float x = y[i] - s + in * 0.35f;
-            x = clampf(x, -4.0f, 4.0f);
-            d[i].push(x);
-            e += x * x;
+        float cross[2] = {fb[1], fb[0]};
+        for (int s = 0; s < 2; ++s) {
+            float m = depth * (0.6f * std::sin(TWO_PI * ph[s]) + 0.4f * wander[s]);
+            float t = x + cross[s];
+            t = allpass(ap1[s], t, L1[s] + m + depth + 2.0f, -0.7f);
+            d1[s].push(t);
+            t = d1[s].read(Ld1[s] - 1.0f);
+            damp[s] += hiA * (t - damp[s]);                    /* treble dies out */
+            lo[s] += loA * (damp[s] - lo[s]);
+            t = (damp[s] - lo[s]) + lo[s] * loKeep;          /* bass: kept or let go */
+            t *= decay;
+            t = allpass(ap2[s], t, L2[s], 0.5f);
+            d2[s].push(t);
+            fb[s] = clampf(d2[s].read(Ld2[s] - 1.0f) * decay, -3.0f, 3.0f);
+            e += t * t;
         }
         energy += 0.001f * (e - energy);
-        float l = y[0] + y[2] + y[4] + y[6], r = y[1] + y[3] + y[5] + y[7];
-        float mid = 0.5f * (l + r), side = 0.5f * (l - r) * width;
-        oL = (mid + side) * 0.5f;
-        oR = (mid - side) * 0.5f;
+        /* the output taps (scaled like the lines) */
+        auto T = [&](Delay &d, float n) { return d.read(std::max(1.0f, n * k * scale)); };
+        float yl = T(d1[1], 266) + T(d1[1], 2974) - T(ap2[1], 1913) + T(d2[1], 1996) - T(d1[0], 1990) - T(ap2[0], 187) -
+                   T(d2[0], 1066);
+        float yr = T(d1[0], 353) + T(d1[0], 3627) - T(ap2[0], 1228) + T(d2[0], 2673) - T(d1[1], 2111) - T(ap2[1], 335) -
+                   T(d2[1], 121);
+        float mid = 0.5f * (yl + yr), side = 0.5f * (yl - yr) * width;
+        oL = (mid + side) * 0.6f;
+        oR = (mid - side) * 0.6f;
     }
 };
 }
@@ -278,7 +340,7 @@ int paramIndex(const char *id)
 }
 
 struct Engine::Impl {
-    float sr = 48000.0f;
+    float sr = 48000.0f, vsr = 96000.0f;   /* the voices run at twice the rate: a smoother, cleaner loop */
     float p[NPARAMS];
     Voice v[NV];
     Lfo lfo[5];
@@ -298,22 +360,44 @@ struct Engine::Impl {
 
     float lfoOff[NLFODEST] = {};
     float tuneMem[128];
+    float decK[NDEC], dhL[2 * NDEC] = {}, dhR[2 * NDEC] = {};
+    int dhw = 0;
+    bool decQuiet = true;
+    std::vector<float> vbL, vbR;
     std::vector<float> acBuf;
 
     void prepare(double s, int maxBlock)
     {
         sr = (float)s;
-        int maxLen = (int)(sr / 7.0f) + 64;   /* down to ~7 Hz */
+        vsr = sr * OS;
+        int maxLen = (int)(vsr / 7.0f) + 64;   /* down to ~7 Hz */
         for (int i = 0; i < NV; ++i) {
             v[i].da.init(maxLen);
             v[i].db.init(maxLen);
+            v[i].dap.init(maxLen / 2 + 16);
             v[i].rng.s = 0x1234567u + 7919u * (uint32_t)i;
             v[i].detune = ((float)((i * 5) % 8) / 7.0f) * 2.0f - 1.0f;
         }
         rev.init(sr);
+        {   /* the half-band decimator: a windowed sinc (Blackman-Harris), cut at a quarter of the voice rate */
+            const int M = NDEC - 1;
+            float sum = 0.0f;
+            for (int k = 0; k < NDEC; ++k) {
+                float t = (float)k - 0.5f * (float)M;
+                float sinc = t == 0.0f ? 1.0f : std::sin(PI * 0.5f * t) / (PI * 0.5f * t);
+                float w = 0.35875f - 0.48829f * std::cos(TWO_PI * k / M) + 0.14128f * std::cos(2 * TWO_PI * k / M) -
+                          0.01168f * std::cos(3 * TWO_PI * k / M);
+                decK[k] = sinc * w;
+                sum += decK[k];
+            }
+            for (float &c : decK)
+                c /= sum;
+        }
         for (float &t : tuneMem)
             t = 1.0f;
         bufL.assign((size_t)std::max(maxBlock, 16), 0.0f);
+        vbL.assign((size_t)(CR * OS), 0.0f);
+        vbR = vbL;
         bufR = bufL;
         reset();
     }
@@ -372,7 +456,9 @@ struct Engine::Impl {
             x.pitch += (target - x.pitch) * (1.0f - std::exp(-(float)CR / (t * sr)));
         } else
             x.pitch = target;
-        float det = mode() == 2 ? x.detune * p[V_DETUNE] * 0.5f : x.detune * p[V_DETUNE] * 0.12f;
+        /* DRIFT: a fixed offset per voice plus a slow wander of its own, like an air column that never sits still */
+        x.drift = x.drift * 0.996f + x.rng.bi() * 0.045f;
+        float det = (mode() == 2 ? x.detune * 0.5f : x.detune * 0.12f) * p[V_DETUNE] + x.drift * p[V_DETUNE] * 0.3f;
         float bendSemis = mpe() ? x.bend * 48.0f + chBend * p[V_BEND] : chBend * p[V_BEND];
         float note = x.pitch + std::round(p[P_TUNE]) + p[P_FINE] * 0.01f + det + bendSemis + lfoTo(4) * 2.0f +
                      mod(x, M_WHEEL_PIT) * 12.0f;
@@ -390,20 +476,20 @@ struct Engine::Impl {
         float ncut = pm(N_CUT, 3) + p[N_KEY] * (x.pitch - 60.0f) + p[N_ENV] * e * 60.0f;
         float nf = clampf(mtof(ncut), 20.0f, sr * 0.45f);
         x.n1pole = p[N_1POLE] > 0.5f;
-        x.na = 1.0f - std::exp(-TWO_PI * nf / sr);
-        x.ng = std::tan(PI * nf / sr);
+        x.na = 1.0f - std::exp(-TWO_PI * nf / vsr);
+        x.ng = std::tan(PI * nf / vsr);
         x.nk = 2.0f - 1.9f * p[N_RES];
 
         /* the pipe */
         x.pol = p[P_POL] > 0.5f ? -1.0f : 1.0f;
-        float period = sr / f0 * (x.pol < 0.0f ? 0.5f : 1.0f);
-        float w0 = TWO_PI * f0 / sr;
+        float period = vsr / f0 * (x.pol < 0.0f ? 0.5f : 1.0f);
+        float w0 = TWO_PI * f0 / vsr;
         float lpSemis = pm(P_LPF, 10) + mod(x, M_WHEEL_LPF) * 48.0f;
         float hpSemis = pm(P_HPF, 9) + mod(x, M_WHEEL_HPF) * 48.0f;
         float lpHz = mtof(x.pitch + lpSemis), hpHz = mtof(x.pitch + hpSemis);
-        x.lpA = lpHz > sr * 0.45f ? 1.0f : 1.0f - std::exp(-TWO_PI * lpHz / sr);
-        x.hpB = std::exp(-TWO_PI * clampf(hpHz, 1.0f, sr * 0.45f) / sr);
-        x.dcB = std::exp(-TWO_PI * 6.0f / sr);
+        x.lpA = lpHz > vsr * 0.45f ? 1.0f : 1.0f - std::exp(-TWO_PI * lpHz / vsr);
+        x.hpB = std::exp(-TWO_PI * clampf(hpHz, 1.0f, vsr * 0.45f) / vsr);
+        x.dcB = std::exp(-TWO_PI * 6.0f / vsr);
         float stiff = pm(P_STIFF, 8);
         x.apA = -0.85f * stiff;
         /* the filters' phase delay, weighted over the first harmonics (1/k), so the note as a whole is in tune;
@@ -429,10 +515,34 @@ struct Engine::Impl {
         tHp /= wsum;
         tDc /= wsum;
         tAp /= wsum;
-        float L = period - p[P_LPCOMP] * tLp - p[P_HPCOMP] * tHp - tDc - tAp;
+        /* the diffusion allpass: its length tuned against the pipe, its delay part of the pipe (always compensated) */
+        float dif = pm(P_DIFF, 0);
+        x.dg = dif * 0.72f;
+        float tDif = 0.0f;
+        if (x.dg > 0.0f) {
+            float ratio = logmap(p[P_APTUNE], 0.03f, 0.9f);
+            x.dLen = std::max(2, std::min((int)std::lround(ratio * period), x.dap.size() - 4));
+            /* (-g + z^-M) / (1 - g z^-M) = z^-M (1 - g z^M) / (1 - g z^-M): delay M minus twice the phase of
+               (1 - g e^jMw), over the same harmonics as the filters (the fundamental too when the pipe oscillates) */
+            auto tauAt = [&](float w) {
+                float Mw = (float)x.dLen * w;
+                return (float)x.dLen - 2.0f * std::atan2(-x.dg * std::sin(Mw), 1.0f - x.dg * std::cos(Mw)) / w;
+            };
+            float ws = 0.0f;
+            for (int k = x.pol < 0.0f ? 3 : 2; k <= 12; k += (x.pol < 0.0f ? 2 : 1)) {
+                float w = w0 * (float)k;
+                if (w > 2.8f)
+                    break;
+                float wt = 1.0f / std::sqrt((float)k);
+                tDif += wt * tauAt(w);
+                ws += wt;
+            }
+            tDif = ws > 0.0f ? tDif / ws : tauAt(w0);
+        }
+        float L = period - p[P_LPCOMP] * tLp - p[P_HPCOMP] * tHp - tDc - tAp - tDif;
         /* AUTO TUNE: a pipe that oscillates (PUSH) settles where its overtones agree, not where the filters say;
            the voice measures its own period and pulls the delay until it plays in tune (learnt per key) */
-        x.tunePeriod = sr / f0;
+        x.tunePeriod = vsr / f0;
         x.tuneOn = p[P_AUTOTUNE] > 0.5f && std::fabs(p[P_PUSH]) > 0.08f;
         if (x.tuneOn && ++x.tuneTick >= 24 && x.energy > 1e-4f && x.age > 8) {
             /* the period the ear hears: where the last ~40 ms of the pipe best repeat (autocorrelation, near the
@@ -440,7 +550,7 @@ struct Engine::Impl {
             x.tuneTick = 0;
             float P = x.tunePeriod;
             int lo = (int)(P * 0.9f), hi = (int)(P * 1.1f) + 1;
-            int W = std::min((int)(0.04f * sr), x.da.size() - hi - 8);
+            int W = std::min((int)(0.04f * vsr), x.da.size() - hi - 8);
             if (W > 64 && lo > 4) {
                 float best = -1.0f, c[3] = {0, 0, 0};
                 int bi = lo;
@@ -481,9 +591,9 @@ struct Engine::Impl {
         float sp = p[P_SPLITPT];
         x.split = p[P_SPLIT] > 0.5f;
         float decT = logmap(clampf(pm(P_DECAY, 11), 0.0f, 1.0f), 0.01f, 60.0f), relT = logmap(p[P_RELEASE], 0.01f, 60.0f);
-        float t60 = x.gate || x.sustained ? decT : relT;
+        float t60 = (x.gate || x.sustained ? decT : relT) * std::pow(2.0f, -p[P_DECKEY] * (x.pitch - 60.0f) / 12.0f);
         float loopLen = period;
-        x.fb = std::min(std::pow(10.0f, -3.0f * loopLen / (t60 * sr)), 0.99995f);
+        x.fb = std::min(std::pow(10.0f, -3.0f * loopLen / (t60 * vsr)), 0.99995f);
         x.push = pm(P_PUSH, 5) * 1.4f;
         x.satH = pm(P_SAT, 6);
         float sym = pm(P_SYM, 7);
@@ -493,8 +603,8 @@ struct Engine::Impl {
         x.vol = p[P_VOL] * (1.0f + lfoTo(14) * 0.5f);
         x.La = sp;
         x.Lb = 1.0f - sp;
-        x.gStep = (x.genTo - x.gen) / (float)CR;
-        x.LStep = (x.Lto - x.L) / (float)CR;
+        x.gStep = (x.genTo - x.gen) / (float)(CR * OS);
+        x.LStep = (x.Lto - x.L) / (float)(CR * OS);
         ++x.age;
     }
 
@@ -515,7 +625,7 @@ struct Engine::Impl {
         const float gStep = x.gStep, LStep = x.LStep, seed = x.env.st != Env::IDLE ? 1e-4f : 0.0f;
         float panL = std::sqrt(0.5f * (1.0f - x.pan)), panR = std::sqrt(0.5f * (1.0f + x.pan));
         float e = 0.0f;
-        for (int i = 0; i < n; ++i) {
+        for (int i = 0; i < n * OS; ++i) {
             x.gen += gStep;
             x.L += LStep;
             /* steam: DC and filtered noise */
@@ -562,22 +672,28 @@ struct Engine::Impl {
                 x.apY[k] = y;
                 a = y;
             }
+            if (x.dg > 0.0f) {   /* DIFFUSION: a tuned allpass in the pipe, air scattering off its walls */
+                float yd = x.dap.tap(x.dLen - 1);
+                float v = a + x.dg * yd;
+                x.dap.push(v);
+                a = yd - x.dg * v;
+            }
             float out = saturate(x, a);
             x.da.push(out);
             if (x.split)
                 x.db.push(bOut);
             x.last = out;
-            float s = out * x.vol * 0.42f;
-            l[i] += s * panL;
-            r[i] += s * panR;
             e += out * out;
+            float s = out * x.vol * 0.42f;
+            l[i] += s * panL;   /* still at the voice rate: the bus goes back down once, for all voices */
+            r[i] += s * panR;
         }
         x.eAcc += e;
     }
 
     void voiceEnd(Voice &x)
     {
-        x.energy = x.eAcc / (float)CR;
+        x.energy = x.eAcc / (float)(CR * OS);
         x.eAcc = 0.0f;
         if (!std::isfinite(x.last) || !std::isfinite(x.L)) {   /* broken numbers: silence, a clean restart */
             x.da.clear();
@@ -609,6 +725,7 @@ struct Engine::Impl {
             std::fill(x.apY, x.apY + NAP, 0.0f);
             x.age = 0;
             x.gStep = x.LStep = x.eAcc = 0.0f;
+            x.dap.clear();
             x.pitch = (float)note;
         } else if (p[V_PORTA] < 0.5f)
             x.pitch = (float)note;
@@ -732,11 +849,33 @@ struct Engine::Impl {
                 ctl = CR;
             float *l = outL + done, *r = outR + done;
             bool any = false;
+            std::fill(vbL.begin(), vbL.begin() + m * OS, 0.0f);
+            std::fill(vbR.begin(), vbR.begin() + m * OS, 0.0f);
             for (auto &x : v)
                 if (x.active) {
-                    renderVoice(x, l, r, m);
+                    renderVoice(x, vbL.data(), vbR.data(), m);
                     any = true;
                 }
+            if (any || !decQuiet) {   /* back to the host's rate: a half-band low-pass, every second sample */
+                float tail = 0.0f;
+                for (int i = 0; i < m * OS; ++i) {
+                    dhL[dhw] = dhL[dhw + NDEC] = vbL[(size_t)i];
+                    dhR[dhw] = dhR[dhw + NDEC] = vbR[(size_t)i];
+                    dhw = dhw + 1 == NDEC ? 0 : dhw + 1;
+                    if (i & 1) {
+                        const float *a = dhL + dhw, *b = dhR + dhw;
+                        float al = 0.0f, ar = 0.0f;
+                        for (int k = 0; k < NDEC; ++k) {
+                            al += a[k] * decK[k];
+                            ar += b[k] * decK[k];
+                        }
+                        l[i >> 1] = al;
+                        r[i >> 1] = ar;
+                        tail += std::fabs(al) + std::fabs(ar);
+                    }
+                }
+                decQuiet = !any && tail == 0.0f;
+            }
             ctl -= m;
             if (ctl == 0)
                 for (auto &x : v)
@@ -756,7 +895,7 @@ struct Engine::Impl {
         const int st = L2_DEST - L1_DEST;
         for (int k = 0; k < 5; ++k) {
             int dest = (int)std::lround(p[L1_DEST + k * st]);
-            float hz = logmap(p[L1_SPEED + k * st], 0.02f, 40.0f);
+            float hz = logmap(p[L1_SPEED + k * st], 0.01f, 50.0f);   /* as firmware 1.1: 0.01 .. 50 Hz */
             lfo[k].advance(hz, dt);
             if (dest <= 0 || dest >= NLFODEST)
                 continue;
@@ -786,7 +925,8 @@ struct Engine::Impl {
         if (any)
             rev.asleep = false;
         bool runRev = !bypass && !rev.asleep;
-        float wet = revMixS, dry = 1.0f - 0.5f * wet;
+        /* MIX: 0 dry, 100 all wet (equal power in between) */
+        float wet = std::sin(revMixS * PI * 0.5f), dry = std::cos(revMixS * PI * 0.5f);
         float master = p[MASTER] * p[MASTER] * 1.4f;
         const float hfA = 1.0f - std::exp(-TWO_PI * 5000.0f / sr);
         const float dcA = std::exp(-TWO_PI * 8.0f / sr);
@@ -837,7 +977,7 @@ struct Engine::Impl {
             r[i] = yb;
         }
         if (runRev && !any) {
-            if (rev.energy < 1e-10f) {
+            if (rev.energy < 1e-8f) {
                 if (++rev.quiet > 2000) {   /* ~0.7 s of nothing */
                     rev.clear();
                 }

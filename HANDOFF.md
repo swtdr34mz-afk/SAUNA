@@ -33,6 +33,18 @@ HP/LP im Loop, Sättigung soft/hard + Symmetrie A/B, PUSH = Push-Pull, das läss
   dichte modulierte FDN mit Zufallsmodulation, weiche Dämpfung) – das ist der „superweich und detailliert“-Teil.
 - Tom nimmt Referenzaufnahmen auf (siehe Liste im Chat 11.12.): nur als Maßstab für den Charakter, keine Presets nachbauen.
 
+## Runde 2 (11.12.2026, nach Toms Referenzaufnahmen SP_1–SP4)
+- Analyse der Aufnahmen: lange, gehaltene Flächen, sehr breiter Hall (Seite ≥ Mitte), saubere Obertonlinien bis ~4 kHz mit
+  dunklem Rauschteppich dazwischen, fast nichts über 6 kHz. SAUNA war zu verrauscht zwischen den Obertönen → DC/Noise und Noise-Cutoff
+  tiefer, Keytrack höher, LPF etwas offener (+38 st).
+- Stimmen rechnen mit doppelter Abtastrate (OS = 2), der Bus geht einmal per Half-Band (47 Taps) zurück: weniger Körnigkeit in der Sättigung.
+- Neu im Rohr: DIFFUSION + DIFFUSION TUNE (Schroeder-Allpass, Länge gegen das Rohr gestimmt, wie im Reaktor-Original), DECAY KEYTRACK,
+  DRIFT mit langsamem Wandern je Stimme.
+- REVERBERATOR neu: Figure-8-Plattentank (Dattorro-Topologie), Eingangsdiffusion, Sinus- + Zufallsmodulation (SPIN), BASS/TREBLE im Tank,
+  SIZE bis „Kathedrale“ (T60 bis 45 s), MIX 0..100 % nass (gleiche Leistung). Tom: massiver Hall ist Pflicht.
+- Firmware 1.1 des Originals: Voice Spread (haben wir), LFO 0,01–50 Hz (übernommen).
+- GUI-Referenz: Toms Foto vom 11.12. (Panel frontal auf schwarzem Grund).
+
 ## Offen / nächste Schritte
 1. Toms Hörfeedback (Runde 1 = die 8 MP3s vom 11.12.) einarbeiten. Danach Init + 3 SIGNATURE (Poly, Pad, Bass) nach Recherche.
 2. JUCE-Plugin: Infrastruktur aus DROHNE übernehmen (CMake/JUCE 8, build.yml mit Mac nur bei Release/PR, Auto-Release, Mac-.pkg,

@@ -8,17 +8,20 @@ P(S_REL,    "s_rel",    "Release",       0.0f, 1.0f, 0.35f, C)
 P(S_KEYT,   "s_keyt",   "Env Keytrack",  0.0f, 1.0f, 0.0f,  C)
 P(S_VEL,    "s_vel",    "Velocity",      0.0f, 1.0f, 0.5f,  C)
 P(S_LEGATO, "s_legato", "Legato",        0.0f, 1.0f, 0.0f,  S)
-P(S_MIX,    "s_mix",    "DC / Noise",    0.0f, 1.0f, 0.25f, C)
-P(N_CUT,    "n_cut",    "Noise Cutoff",  0.0f, 135.0f, 96.0f, C) /* MIDI pitch */
+P(S_MIX,    "s_mix",    "DC / Noise",    0.0f, 1.0f, 0.1f,  C)
+P(N_CUT,    "n_cut",    "Noise Cutoff",  0.0f, 135.0f, 84.0f, C) /* MIDI pitch */
 P(N_RES,    "n_res",    "Noise Reso",    0.0f, 1.0f, 0.2f,  C)
-P(N_KEY,    "n_key",    "Noise Keytrack",0.0f, 1.0f, 0.5f,  C)
+P(N_KEY,    "n_key",    "Noise Keytrack",0.0f, 1.0f, 0.8f,  C)
 P(N_ENV,    "n_env",    "Noise Env",    -1.0f, 1.0f, 0.2f,  C)
 P(N_1POLE,  "n_1pole",  "1-Pole",        0.0f, 1.0f, 0.0f,  S)
 P(S_GAIN,   "s_gain",   "Steam Gain",    0.0f, 1.0f, 0.55f, C)
 /* THE PIPE: the delay box and what sits in its feedback */
 P(P_TUNE,   "p_tune",   "Tune",        -24.0f, 24.0f, 0.0f, C)   /* semitones (whole) */
 P(P_FINE,   "p_fine",   "Fine",       -100.0f, 100.0f, 0.0f, C)  /* cents */
-P(P_STIFF,  "p_stiff",  "Stiffness",     0.0f, 1.0f, 0.0f,  C)
+P(P_STIFF,  "p_stiff",  "Harmonics",     0.0f, 1.0f, 0.0f,  C)
+P(P_DIFF,   "p_diff",   "Diffusion",     0.0f, 1.0f, 0.3f,  C)   /* a tuned allpass in the pipe */
+P(P_APTUNE, "p_aptune", "Diffusion Tune",0.0f, 1.0f, 0.42f, C)   /* its length against the pipe */
+P(P_DECKEY, "p_deckey", "Decay Keytrack",0.0f, 1.0f, 0.3f,  C)   /* higher notes die sooner */
 P(P_SPLIT,  "p_split",  "Split",         0.0f, 1.0f, 0.0f,  S)
 P(P_SPLITPT,"p_splitpt","Split Point",   0.05f, 0.95f, 0.38f, C)
 P(P_POL,    "p_pol",    "Polarity",      0.0f, 1.0f, 0.0f,  S)   /* on: odd harmonics (closed pipe) */
@@ -27,7 +30,7 @@ P(P_SAT,    "p_sat",    "Saturation",    0.0f, 1.0f, 0.3f,  C)   /* soft .. hard
 P(P_SYM,    "p_sym",    "Symmetry",      0.0f, 1.0f, 0.0f,  C)
 P(P_SYMMODE,"p_symmode","Sym Mode",      0.0f, 1.0f, 0.0f,  I)   /* A: shaper, B: self phase modulation */
 P(P_HPF,    "p_hpf",    "HPF",         -36.0f, 48.0f, -24.0f, C) /* semitones from the note */
-P(P_LPF,    "p_lpf",    "LPF",         -12.0f, 84.0f, 30.0f, C)
+P(P_LPF,    "p_lpf",    "LPF",         -12.0f, 84.0f, 38.0f, C)
 P(P_DECAY,  "p_decay",  "Feedback Decay",0.0f, 1.0f, 0.85f, C)   /* T60 10 ms .. 60 s (log), note on */
 P(P_RELEASE,"p_release","Feedback Release",0.0f,1.0f,0.30f, C)  /* note off */
 P(P_HPCOMP, "p_hpcomp", "HP Comp",       0.0f, 1.0f, 1.0f,  C)

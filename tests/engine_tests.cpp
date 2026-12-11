@@ -90,11 +90,11 @@ int main()
             e.noteOn(0, n, 0.9f);
         auto a = run(e, SR * 2);
         e.allNotesOff();
-        auto b = run(e, SR * 25);
+        auto b = run(e, SR * 60);   /* the biggest halls ring for a long time */
         CHECK(finite(a) && finite(b), "%s: broken numbers", presetName(p));
         CHECK(peak(a) <= 0.708f && peak(b) <= 0.708f, "%s: peak %.3f over -3 dBFS", presetName(p), std::max(peak(a), peak(b)));
         CHECK(peak(a) > 0.05f, "%s: too quiet (%.3f)", presetName(p), peak(a));
-        CHECK(e.activeVoices() == 0, "%s: %d voices still running 25 s after the release", presetName(p), e.activeVoices());
+        CHECK(e.activeVoices() == 0, "%s: %d voices still running 60 s after the release", presetName(p), e.activeVoices());
         CHECK(e.sleeping(), "%s: not asleep after the tail", presetName(p));
     }
     /* in tune: the blown presets (auto tune) and the pluck (static compensation), across the keyboard */

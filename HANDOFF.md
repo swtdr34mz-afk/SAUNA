@@ -20,6 +20,19 @@ HP/LP im Loop, Sättigung soft/hard + Symmetrie A/B, PUSH = Push-Pull, das läss
 - `tests/engine_tests.cpp`: Presets (endlich, ≤ −3 dBFS, Stimmen enden, schläft ein), Stimmung über 4 Oktaven, Blockgrößen, Screaming-Patch
   (alle Extreme, Polarity/Sym-Modus/Split), langes Release, MPE-Bend pro Note. `tools/demo/demo.cpp` rendert pro Preset eine Phrase als WAV.
 
+## Recherche Klangcharakter (11.12.2026)
+- Der Steampipe stammt von Martijn Zwartjes (112dB) und geht auf sein Reaktor-Ensemble **SteamPipe** (2004, Reaktor-Library) zurück.
+  Laut NI-Handbuch (Classic Instrument Guide) läuft der Pipe-Pfad: getunte Delay → **Allpass (an/aus, eigene Stimmung gegen die Delay =
+  Glas/Metall/Glocken, DIFFUSION = hallartige Streuung wie Luft an harter Rohrwand)** → Saturator (Sättigung ↔ Clipping) → MW-Filter
+  (1-Pol HP + 1-Pol LP, je Stellung Wheel unten/oben + Keytrack). FeedBack: RT, DAMP, **K-TRACK (hohe Töne stärker gedämpft)**. ERR = kleine
+  zufällige Verstimmung. Hall R66: Predelay, L/R-Versatz, Size, Zeit, LP, Low/High-Dämpfung, Zeit und Pan per Sinus- **und** Zufalls-LFO moduliert.
+- Der Hall des Hardware-Steampipe kommt sehr wahrscheinlich aus derselben Linie wie 112dB Redline Reverb (Kern aus Zwartjes' Rev-6/Space Master):
+  ein einziger Kernalgorithmus, warm, dicht, sehr wenig CPU. Testberichte: „fantastischer Hall“, lange reiche Fahnen; Demos fast immer mit viel Hall.
+- Reviews: roh/organisch, kann schnell chaotisch kippen (Feedback); trocken immer noch gut.
+- Konsequenz für SAUNA: Allpass-Diffusion im Rohr, Dämpfung mit Keytrack, ERR/Drift je Stimme, Hall komplett neu (Eingangsdiffusion,
+  dichte modulierte FDN mit Zufallsmodulation, weiche Dämpfung) – das ist der „superweich und detailliert“-Teil.
+- Tom nimmt Referenzaufnahmen auf (siehe Liste im Chat 11.12.): nur als Maßstab für den Charakter, keine Presets nachbauen.
+
 ## Offen / nächste Schritte
 1. Toms Hörfeedback (Runde 1 = die 8 MP3s vom 11.12.) einarbeiten. Danach Init + 3 SIGNATURE (Poly, Pad, Bass) nach Recherche.
 2. JUCE-Plugin: Infrastruktur aus DROHNE übernehmen (CMake/JUCE 8, build.yml mit Mac nur bei Release/PR, Auto-Release, Mac-.pkg,

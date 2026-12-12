@@ -1,6 +1,8 @@
 # Changes
 
 ## Unreleased
+
+## 0.1.0
 - First release: a physical modelling synth in the spirit of the Erica Synths Steampipe
 - Steam blown into a pipe with feedback: push-pull, saturation, harmonics, split and polarity, auto tune across the keyboard
 - Four exciters: steam, reed, jet and lips, with embouchure, bell and brassiness

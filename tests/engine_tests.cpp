@@ -153,9 +153,34 @@ static void releaseClick()
     }
 }
 
+/* the reported stuck notes: MODE switched while a chord is held, then the keys let go. Every switch
+   (POLY, MONO, UNISON both ways) with the keys down: all voices must end */
+static void modeSwitchHeld()
+{
+    for (int from = 0; from < 3; ++from)
+        for (int to = 0; to < 3; ++to) {
+            if (from == to) continue;
+            Engine e;
+            e.prepare(SR, 256);
+            load(e, 0);
+            e.setParam(R_BYPASS, 1);
+            e.setParam(V_MODE, (float)from);
+            std::vector<float> l(256), r(256);
+            const int notes[3] = {48, 52, 55};
+            for (int n : notes) e.noteOn(0, n, 0.8f);
+            for (int b = 0; b < SR / 2 / 256; ++b) e.render(l.data(), r.data(), 256);
+            e.setParam(V_MODE, (float)to);
+            for (int b = 0; b < SR / 10 / 256; ++b) e.render(l.data(), r.data(), 256);
+            for (int n : notes) e.noteOff(0, n);
+            for (int b = 0; b < SR * 60 / 256 && e.activeVoices() > 0; ++b) e.render(l.data(), r.data(), 256);
+            CHECK(e.activeVoices() == 0, "MODE %d -> %d with keys held: %d voices stuck", from, to, e.activeVoices());
+        }
+}
+
 int main()
 {
     bigRoomSweep();
+    modeSwitchHeld();
     releaseClick();
     /* every preset: finite, under -3 dBFS, makes sound, and the voices end after the release */
     for (int p = 0; p < numPresets(); ++p) {

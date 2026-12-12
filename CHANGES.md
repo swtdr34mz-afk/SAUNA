@@ -1,6 +1,7 @@
 # Changes
 
 ## Unreleased
+- Switching MODE (POLY, MONO, UNISON) while keys are held no longer leaves notes hanging: held notes fade out
 
 ## 0.1.0
 - First release: a physical modelling synth in the spirit of the Erica Synths Steampipe

@@ -177,10 +177,35 @@ static void modeSwitchHeld()
         }
 }
 
+/* the second report: changing the patch with keys down (KESSELDRUCK is MONO, the others POLY). Every patch to
+   every other one with a chord held, then the keys let go: all voices must end */
+static void patchSwitchHeld()
+{
+    for (int a = 0; a < numPresets(); ++a)
+        for (int b = 0; b < numPresets(); ++b) {
+            if (a == b) continue;
+            Engine e;
+            e.prepare(SR, 256);
+            load(e, a);
+            e.setParam(R_BYPASS, 1);
+            std::vector<float> l(256), r(256);
+            const int notes[3] = {48, 52, 55};
+            for (int n : notes) e.noteOn(0, n, 0.8f);
+            for (int k = 0; k < SR / 2 / 256; ++k) e.render(l.data(), r.data(), 256);
+            load(e, b);
+            e.setParam(R_BYPASS, 1);
+            for (int k = 0; k < SR / 10 / 256; ++k) e.render(l.data(), r.data(), 256);
+            for (int n : notes) e.noteOff(0, n);
+            for (int k = 0; k < SR * 60 / 256 && e.activeVoices() > 0; ++k) e.render(l.data(), r.data(), 256);
+            CHECK(e.activeVoices() == 0, "%s -> %s with keys held: %d voices stuck", presetName(a), presetName(b), e.activeVoices());
+        }
+}
+
 int main()
 {
     bigRoomSweep();
     modeSwitchHeld();
+    patchSwitchHeld();
     releaseClick();
     /* every preset: finite, under -3 dBFS, makes sound, and the voices end after the release */
     for (int p = 0; p < numPresets(); ++p) {

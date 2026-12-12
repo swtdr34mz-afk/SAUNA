@@ -1,20 +1,14 @@
 # Changes
 
 ## Unreleased
-- The plugin: a panel laid out like the original, a STUDIO page for the exciters and the expression matrix
-- Init and three SIGNATURE sounds: KESSELDRUCK (loaded when the plugin opens), HOT STONES, AUFGUSS
-- Physical modelling engine: steam generator, pipe with push-pull, saturation, stiffness, split and polarity
-- Smooth, click-free knob moves everywhere, including the reverb size
-- Stays in tune at every sample rate up to 192 kHz
-- No CPU use while nothing plays
-- Look-ahead limiter: big rooms and filter sweeps stay clean, no crackle at the ceiling
-- No click when the last key is let go: the pipe eases from its decay into its release
-- Reverb level evened out, so a bigger room is not much louder
-- Stained oak cheeks with open pale pores, as on the original
-- LFO SELECT knob drawn solid
-- Auto tune: oscillating pipes stay in tune across the keyboard
-- Reverberator: a lush plate-style tank with diffusion and spin, up to cathedral-size tails
-- Diffusion in the pipe, decay keytrack, drift per voice, voices run at twice the sample rate
-- Exciters: steam, reed, jet and lips, with embouchure, bell and brassiness
-- Articulation: tongued attacks, legato slurs, a chiff, breath noise that follows the tone, natural vibrato, ensemble unison
-- Five LFOs (0.01 to 50 Hz), MPE with pressure as breath and slide as embouchure
+- First release: a physical modelling synth in the spirit of the Erica Synths Steampipe
+- Steam blown into a pipe with feedback: push-pull, saturation, harmonics, split and polarity, auto tune across the keyboard
+- Four exciters: steam, reed, jet and lips, with embouchure, bell and brassiness
+- Real articulation: tongued attacks, legato slurs, chiff, breath noise that follows the tone, natural vibrato, ensemble unison
+- REVERBERATOR: a lush plate hall with spin, from a room to cathedral-size tails
+- STUDIO page: the exciters, the pipe's fine controls and an expression matrix for wheel, pressure, breath and slide
+- MPE: pressure as breath, slide as embouchure, bend per note. MPE players, tell us on Discord how it feels
+- Init and three SIGNATURE sounds: KESSELDRUCK, HOT STONES, AUFGUSS; a one-time welcome card on the first start
+- Tooltips and a manual for every control, section zoom, any window size, right-click for MIDI learn
+- Hearing guard: look-ahead limiter under -3 dBFS, harsh highs ridden, no CPU while nothing plays
+

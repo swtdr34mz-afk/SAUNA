@@ -1,6 +1,7 @@
 /* SPDX-License-Identifier: MPL-2.0
  * Copyright (C) 2026 swtdr34mz (SAUNA) */
 #include "PluginProcessor.h"
+#include "Welcome.h"
 #include "SwtdFolder.h"
 #include "SwtdPresets.h"
 
@@ -41,6 +42,7 @@ SaunaProcessor::SaunaProcessor()
 {
     for (int i = 0; i < NPARAMS; i++)
         raw.push_back(apvts.getRawParameterValue(paramId(i)));
+    welcome::firstRun("SAUNA", false);   /* (a new instrument: everyone is a new player, the card once) */
     loadUserPresets();
     setCurrentProgram(1);   /* (KESSELDRUCK, the first SIGNATURE sound, when the plugin opens) */
     setupRemote();

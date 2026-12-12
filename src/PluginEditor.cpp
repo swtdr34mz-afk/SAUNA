@@ -121,7 +121,14 @@ public:
         prmp->endChangeGesture();
         panel.touch(index);
     }
-    swtd::Found tip() const { return {prmp, name}; }
+    swtd::Found tip() const
+    {
+        /* (labels printed twice on the panel: the manual's line of the right section) */
+        if (index == sna::P_DECAY) return {prmp, "PIPE DECAY"};
+        if (index == sna::P_RELEASE) return {prmp, "PIPE RELEASE"};
+        if (index == sna::N_KEY) return {prmp, "GENERATOR KEYTRACK"};
+        return {prmp, name};
+    }
 
 private:
     Panel &panel;
@@ -172,7 +179,7 @@ public:
         if (press)
             press(false);
     }
-    swtd::Found tip() const { return {prmp, name}; }
+    swtd::Found tip() const { return {prmp, name == "TUNE" ? juce::String("AUTO TUNE") : name}; }
 
 private:
     bool down = false;
@@ -998,10 +1005,26 @@ SaunaEditor::SaunaEditor(SaunaProcessor &p) : AudioProcessorEditor(&p), proc(p),
         if (auto *k = dynamic_cast<Oled *>(&c)) return k->tip();
         return {};
     });
+    if (welcome::pending("SAUNA")) {
+        welcome::Card::Info wi;
+        wi.plugin = "SAUNA";
+        wi.title = "SAUNA";
+        wi.glow = sui::col::red;
+        wi.signature = {"KESSELDRUCK", "HOT STONES", "AUFGUSS"};
+        welcomeCard = std::make_unique<welcome::Card>(wi);
+        welcomeCard->onClose = [sp = juce::Component::SafePointer<SaunaEditor>(this)] {
+            if (sp != nullptr)
+                sp->welcomeCard.reset();
+        };
+        addAndMakeVisible(*welcomeCard);
+        welcomeCard->setBounds(getLocalBounds());
+    }
 }
 
 void SaunaEditor::resized()
 {
+    if (welcomeCard != nullptr)
+        welcomeCard->setBounds(getLocalBounds());
     help.place(0.905f, 0.145f, 0.017f);
     const float s = (float)getWidth() / (float)SaunaPanel::W;
     zoom.resized();

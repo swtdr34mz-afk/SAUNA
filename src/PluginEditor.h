@@ -10,6 +10,7 @@
 #include "SectionZoom.h"
 #include "TipsText.h"
 #include "ManualText.h"
+#include "Welcome.h"
 #include "ui/SaunaUi.h"
 
 class SaunaPanel : public juce::Component, private juce::Timer
@@ -75,5 +76,6 @@ private:
     swtd::Tips tips{this, "sauna", kTips};
     swtd::ValueEntry values{this, tips};
     swtd::HelpButton help{"sauna"};
+    std::unique_ptr<welcome::Card> welcomeCard;   /* (the first start: the welcome card over everything) */
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR(SaunaEditor)
 };

@@ -1210,8 +1210,20 @@ void Engine::prepare(double sr, int maxBlock) { d->prepare(sr, maxBlock); }
 void Engine::reset() { d->reset(); }
 void Engine::setParam(int i, float v)
 {
-    if (i >= 0 && i < NPARAMS)
-        d->p[i] = clampf(v, PARAMS[i].min, PARAMS[i].max);
+    if (i < 0 || i >= NPARAMS)
+        return;
+    const int was = d->mode();
+    d->p[i] = clampf(v, PARAMS[i].min, PARAMS[i].max);
+    /* MODE changed while keys are down: POLY, MONO and UNISON keep their held notes in different places, so a note
+       let go after the switch would not find its voice and ring on. Every held note fades out instead. */
+    if (i == V_MODE && d->mode() != was) {
+        d->nstack = 0;
+        for (auto &y : d->v)
+            if (y.active && (y.gate || y.sustained)) {
+                y.gate = y.sustained = false;
+                y.env.gate(false, false);
+            }
+    }
 }
 float Engine::param(int i) const { return i >= 0 && i < NPARAMS ? d->p[i] : 0.0f; }
 void Engine::noteOn(int ch, int note, float vel)

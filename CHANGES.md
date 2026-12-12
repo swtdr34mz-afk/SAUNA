@@ -1,6 +1,8 @@
 # Changes
 
 ## Unreleased
+
+## 0.1.1
 - Switching MODE (POLY, MONO, UNISON) or the patch while keys are held no longer leaves notes hanging: held notes fade out
 
 ## 0.1.0

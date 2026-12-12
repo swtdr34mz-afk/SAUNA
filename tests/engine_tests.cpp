@@ -1,0 +1,336 @@
+#include <string>
+/* SAUNA's engine tests (no JUCE):  cmake -S tests -B build-tests && cmake --build build-tests && build-tests/engine_tests */
+#include "sauna.h"
+
+#include <cmath>
+#include <cstdio>
+#include <cstring>
+#include <vector>
+
+using namespace sna;
+static int fails = 0;
+#define CHECK(c, ...)                                                                                                  \
+    do {                                                                                                               \
+        if (!(c)) {                                                                                                    \
+            std::printf("FAIL %s:%d  ", __FILE__, __LINE__);                                                           \
+            std::printf(__VA_ARGS__);                                                                                  \
+            std::printf("\n");                                                                                         \
+            ++fails;                                                                                                   \
+        }                                                                                                              \
+    } while (0)
+
+static const int SR = 48000;
+
+static void load(Engine &e, int preset)
+{
+    float v[NPARAMS];
+    presetValues(preset, v);
+    for (int k = 0; k < NPARAMS; ++k)
+        e.setParam(k, v[k]);
+}
+static std::vector<float> run(Engine &e, int samples, int block = 256, std::vector<float> *right = nullptr)
+{
+    std::vector<float> out, l(block), r(block);
+    for (int s = 0; s < samples; s += block) {
+        int n = std::min(block, samples - s);
+        e.render(l.data(), r.data(), n);
+        out.insert(out.end(), l.begin(), l.begin() + n);
+        if (right)
+            right->insert(right->end(), r.begin(), r.begin() + n);
+    }
+    return out;
+}
+/* the period the ear hears: the best normalised autocorrelation near the expected one */
+static float heardHz(const std::vector<float> &x, float expect)
+{
+    int P = (int)(SR / expect), lo = (int)(P * 0.85f), hi = (int)(P * 1.15f) + 1, n = (int)x.size() - hi;
+    auto C = [&](int lag) {
+        double s = 0, a = 0, b = 0;
+        for (int i = 0; i < n; ++i) {
+            s += x[i] * x[i + lag];
+            a += x[i] * x[i];
+            b += x[i + lag] * x[i + lag];
+        }
+        return s / std::sqrt(a * b + 1e-20);
+    };
+    int bi = lo;
+    double best = -2;
+    for (int l = lo; l <= hi; ++l) {
+        double c = C(l);
+        if (c > best) {
+            best = c;
+            bi = l;
+        }
+    }
+    double y0 = C(bi - 1), y1 = C(bi), y2 = C(bi + 1);
+    return SR / (float)(bi + 0.5 * (y0 - y2) / (y0 - 2 * y1 + y2));
+}
+static float peak(const std::vector<float> &x)
+{
+    float p = 0;
+    for (float v : x)
+        p = std::max(p, std::fabs(v));
+    return p;
+}
+static bool finite(const std::vector<float> &x)
+{
+    for (float v : x)
+        if (!std::isfinite(v))
+            return false;
+    return true;
+}
+
+/* the reported crackle: KESSELDRUCK in a huge room, the filters swept. The limiter must ride it smoothly
+   (no hard knee, no jumps): peaks under the soft ceiling's knee, the sweep no rougher than standing still */
+static void bigRoomSweep()
+{
+    int kd = -1;
+    for (int p = 0; p < numPresets(); ++p)
+        if (std::string(presetName(p)) == "KESSELDRUCK") kd = p;
+    CHECK(kd == 1, "KESSELDRUCK is not the sound the plugin opens with (%d)", kd);
+    for (int prm : {P_LPF, P_HPF})
+        for (int sweep = 0; sweep < 2; ++sweep) {
+            static double still[2];
+            Engine e;
+            e.prepare(SR, 512);
+            load(e, kd);
+            e.setParam(R_SIZE, 1.0f);
+            e.setParam(R_MIX, 0.85f);
+            e.setParam(P_LPF, PARAMS[P_LPF].max);
+            std::vector<float> l(512), r(512);
+            float p1 = 0, p2 = 0, p3 = 0;
+            double worst = 0, pk = 0;
+            const int N = SR * 6 / 512;
+            for (int b = 0; b < N; ++b) {
+                if (b % (SR / 512) == 0) e.noteOn(0, (b / (SR / 512)) % 2 ? 36 : 43, 1.0f);
+                if (sweep && b > N / 3) {
+                    float t = (float)(b - N / 3) / (float)(N - N / 3), x = 0.5f - 0.5f * std::cos(t * 6.2831853f * 3.0f);
+                    e.setParam(prm, PARAMS[prm].min + (PARAMS[prm].max - PARAMS[prm].min) * x);
+                }
+                e.render(l.data(), r.data(), 512);
+                for (int i = 0; i < 512; ++i) {
+                    float d3 = l[i] - 3 * p1 + 3 * p2 - p3;
+                    p3 = p2; p2 = p1; p1 = l[i];
+                    if (b > N / 3) worst = std::max(worst, (double)std::fabs(d3));
+                    pk = std::max(pk, (double)std::fabs(l[i]));
+                }
+            }
+            CHECK(pk < 0.64, "big room %s: peak %.3f into the soft ceiling", PARAMS[prm].name, pk);
+            if (!sweep) still[prm == P_HPF] = worst;
+            else CHECK(worst < still[prm == P_HPF] * 1.6 + 0.01, "big room %s sweep: rough %.3f vs %.3f", PARAMS[prm].name, worst, still[prm == P_HPF]);
+        }
+}
+
+/* the reported click when the last key is let go: the pipe's decay switched from DECAY to RELEASE in one step.
+   Every exciter, KESSELDRUCK's mono glide, filter wide open: the release no rougher than the held note */
+static void releaseClick()
+{
+    for (int ex = 0; ex < 4; ++ex) {
+        Engine e;
+        e.prepare(SR, 256);
+        load(e, 1);
+        e.setParam(P_EXCITER, (float)ex);
+        e.setParam(P_LPF, PARAMS[P_LPF].max);
+        e.setParam(R_BYPASS, 1);
+        std::vector<float> l(64), r(64);
+        float p1 = 0, p2 = 0, p3 = 0;
+        double held = 0, rel = 0;
+        const int on2 = SR, off = SR * 3;
+        e.noteOn(0, 40, 0.9f);
+        for (int s = 0; s < SR * 4; s += 64) {
+            if (s == on2) e.noteOn(0, 47, 0.9f);
+            if (s == off) { e.noteOff(0, 40); e.noteOff(0, 47); }
+            e.render(l.data(), r.data(), 64);
+            for (int i = 0; i < 64; ++i) {
+                float d3 = l[i] - 3 * p1 + 3 * p2 - p3;
+                p3 = p2; p2 = p1; p1 = l[i];
+                int t = s + i;
+                if (t > on2 + SR / 2 && t < off) held = std::max(held, (double)std::fabs(d3));
+                if (t >= off && t < off + SR / 10) rel = std::max(rel, (double)std::fabs(d3));
+            }
+        }
+        CHECK(rel < held * 1.3 + 0.002, "exciter %d: click on release %.4f vs held %.4f", ex, rel, held);
+    }
+}
+
+int main()
+{
+    bigRoomSweep();
+    releaseClick();
+    /* every preset: finite, under -3 dBFS, makes sound, and the voices end after the release */
+    for (int p = 0; p < numPresets(); ++p) {
+        Engine e;
+        e.prepare(SR, 512);
+        load(e, p);
+        for (int n : {48, 55, 60, 64, 67})
+            e.noteOn(0, n, 0.9f);
+        auto a = run(e, SR * 2);
+        e.allNotesOff();
+        auto b = run(e, SR * 60);   /* the biggest halls ring for a long time */
+        CHECK(finite(a) && finite(b), "%s: broken numbers", presetName(p));
+        CHECK(peak(a) <= 0.708f && peak(b) <= 0.708f, "%s: peak %.3f over -3 dBFS", presetName(p), std::max(peak(a), peak(b)));
+        CHECK(peak(a) > 0.05f, "%s: too quiet (%.3f)", presetName(p), peak(a));
+        CHECK(e.activeVoices() == 0, "%s: %d voices still running 60 s after the release", presetName(p), e.activeVoices());
+        CHECK(e.sleeping(), "%s: not asleep after the tail", presetName(p));
+    }
+    /* in tune: the blown presets (auto tune) and the pluck (static compensation), across the keyboard */
+    for (int p = 0; p < numPresets(); ++p) {
+        for (int note : {45, 57, 69, 81}) {
+            const std::string nm = presetName(p);
+            if (nm == "HOT STONES" || (nm == "KESSELDRUCK" && note > 70))   /* (HOT STONES: a bell, its own partials; the bass: low) */
+                continue;
+            Engine e;
+            e.prepare(SR, 256);
+            load(e, p);
+            e.setParam(R_BYPASS, 1);
+            e.setParam(V_DETUNE, 0);
+            for (int k = 0; k < 5; ++k)
+                e.setParam(L1_DEST + k * (L2_DEST - L1_DEST), 0);
+            e.noteOn(0, note, 0.8f);
+            run(e, SR * 3 / 4);
+            auto x = run(e, SR / 6);
+            float want = 440.0f * std::pow(2.0f, (note - 69) / 12.0f);
+            float c = 1200.0f * std::log2(heardHz(x, want) / want);
+            CHECK(std::fabs(c) < 12.0f, "%s note %d: %+.1f cents", presetName(p), note, c);
+        }
+    }
+    /* every exciter (STEAM, REED, JET, LIPS) speaks, in tune, across the keyboard, and survives the worst */
+    for (int m = 0; m < 4; ++m) {
+        for (int note : {43, 55, 67, 79}) {
+            Engine e;
+            e.prepare(SR, 256);
+            e.setParam(R_BYPASS, 1);
+            e.setParam(V_DETUNE, 0);
+            e.setParam(P_EXCITER, (float)m);
+            e.noteOn(0, note, 0.8f);
+            run(e, SR);
+            auto x = run(e, SR / 6);
+            float want = 440.0f * std::pow(2.0f, (note - 69) / 12.0f);
+            float c = 1200.0f * std::log2(heardHz(x, want) / want);
+            CHECK(peak(x) > 0.02f, "exciter %d note %d: silent (%.4f)", m, note, peak(x));
+            CHECK(std::fabs(c) < 15.0f, "exciter %d note %d: %+.1f cents", m, note, c);
+        }
+        Engine e;
+        e.prepare(SR, 256);
+        e.setParam(P_EXCITER, (float)m);
+        for (int w : {P_PUSH, S_GAIN, P_DECAY, P_SAT, P_SYM, P_EMB, P_BELL, P_BRASS, P_DIFF, MASTER, P_VOL, S_CHIFF, V_VIB})
+            e.setParam(w, PARAMS[w].max);
+        e.setParam(P_LPF, 84);
+        e.setParam(V_MODE, 2);
+        for (int n = 24; n < 108; n += 13)
+            e.noteOn(0, n, 1.0f);
+        std::vector<float> r;
+        auto x = run(e, SR * 2, 256, &r);
+        CHECK(finite(x) && finite(r) && peak(x) <= 0.708f && peak(r) <= 0.708f, "exciter %d screaming: peak %.3f", m,
+              std::max(peak(x), peak(r)));
+    }
+    /* other sample rates: every exciter in tune, finite, under the ceiling, and quiet afterwards */
+    for (int rate : {44100, 96000, 192000}) {
+        for (int m = 0; m < 4; ++m) {
+            Engine e;
+            e.prepare(rate, 512);
+            e.setParam(R_BYPASS, 1);
+            e.setParam(V_DETUNE, 0);
+            e.setParam(P_EXCITER, (float)m);
+            e.noteOn(0, 57, 0.8f);
+            std::vector<float> x, l(512), r(512);
+            for (int s = 0; s < rate * 6 / 5; s += 512) {
+                e.render(l.data(), r.data(), 512);
+                if (s >= rate)
+                    x.insert(x.end(), l.begin(), l.end());
+            }
+            /* (heardHz counts at 48 kHz: scale the answer) */
+            float hz = heardHz(x, 220.0f * 48000.0f / (float)rate) * (float)rate / 48000.0f;
+            float c = 1200.0f * std::log2(hz / 220.0f);
+            CHECK(finite(x) && peak(x) <= 0.708f && peak(x) > 0.02f, "%d Hz exciter %d: peak %.3f", rate, m, peak(x));
+            CHECK(std::fabs(c) < 15.0f, "%d Hz exciter %d: %+.1f cents", rate, m, c);
+        }
+    }
+    /* any block size renders the same */
+    {
+        std::vector<float> ref;
+        for (int bs : {1, 7, 64, 333, 1024}) {
+            Engine e;
+            e.prepare(SR, 1024);
+            load(e, 2);
+            e.noteOn(0, 60, 0.7f);
+            auto x = run(e, SR / 2, bs);
+            if (ref.empty())
+                ref = x;
+            else {
+                float d = 0;
+                for (size_t i = 0; i < x.size(); ++i)
+                    d = std::max(d, std::fabs(x[i] - ref[i]));
+                CHECK(d < 1e-5f, "block %d differs by %g", bs, d);
+            }
+        }
+    }
+    /* idle: exact silence, and asleep from the start */
+    {
+        Engine e;
+        e.prepare(SR, 256);
+        auto x = run(e, SR);
+        CHECK(peak(x) == 0.0f && e.sleeping(), "idle is not silent");
+    }
+    /* the screaming patch: everything at its worst, every way - finite and under the ceiling */
+    for (int pol = 0; pol < 2; ++pol)
+        for (int sm = 0; sm < 2; ++sm)
+            for (int sp = 0; sp < 2; ++sp) {
+                Engine e;
+                e.prepare(SR, 256);
+                const int worst[][2] = {{P_PUSH, 1}, {S_GAIN, 1}, {P_DECAY, 1}, {P_SAT, 1}, {P_SYM, 1}, {P_STIFF, 1},
+                                        {P_LPF, 84}, {P_HPF, -36}, {N_RES, 1}, {MASTER, 1}, {P_VOL, 1}, {R_MIX, 1}, {R_SIZE, 1}};
+                for (auto &w : worst)
+                    e.setParam(w[0], (float)w[1]);
+                e.setParam(P_POL, (float)pol);
+                e.setParam(P_SYMMODE, (float)sm);
+                e.setParam(P_SPLIT, (float)sp);
+                for (int n = 24; n < 108; n += 11)
+                    e.noteOn(0, n, 1.0f);
+                for (int k = 0; k < 5; ++k) {
+                    e.setParam(L1_DEST + k * (L2_DEST - L1_DEST), (float)(4 + k * 2));
+                    e.setParam(L1_AMT + k * (L2_AMT - L1_AMT), 1.0f);
+                    e.setParam(L1_SPEED + k * (L2_SPEED - L1_SPEED), 1.0f);
+                }
+                std::vector<float> r;
+                auto x = run(e, SR * 3, 256, &r);
+                CHECK(finite(x) && finite(r), "scream pol%d mode%d split%d: broken numbers", pol, sm, sp);
+                CHECK(peak(x) <= 0.708f && peak(r) <= 0.708f, "scream pol%d mode%d split%d: peak %.3f", pol, sm, sp,
+                      std::max(peak(x), peak(r)));
+                double dc = 0;
+                for (float v : x)
+                    dc += v;
+                CHECK(std::fabs(dc / x.size()) < 0.01, "scream: DC %.4f", dc / x.size());
+            }
+    /* a long release really is long: one second after the key, the note still sounds */
+    {
+        Engine e;
+        e.prepare(SR, 256);
+        e.setParam(S_REL, 1.0f);
+        e.setParam(P_RELEASE, 1.0f);
+        e.setParam(R_BYPASS, 1);
+        e.noteOn(0, 60, 0.8f);
+        run(e, SR / 2);
+        e.noteOff(0, 60);
+        run(e, SR);
+        auto x = run(e, SR / 10);
+        CHECK(peak(x) > 0.05f, "long release gone after 1 s (%.4f)", peak(x));
+    }
+    /* MPE: a bend on one note's channel moves that note only */
+    {
+        Engine e;
+        e.prepare(SR, 256);
+        e.setParam(R_BYPASS, 1);
+        e.setParam(V_DETUNE, 0);
+        e.setParam(V_SPREAD, 0);
+        e.noteOn(2, 57, 0.8f);
+        e.pitchBend(2, 1.0f / 48.0f * 2.0f);   /* +2 semitones */
+        run(e, SR);
+        auto x = run(e, SR / 6);
+        float want = 440.0f * std::pow(2.0f, 2.0f / 12.0f) / 2.0f;
+        float c = 1200.0f * std::log2(heardHz(x, want) / want);
+        CHECK(std::fabs(c) < 12.0f, "MPE bend: %+.1f cents", c);
+    }
+    std::printf(fails ? "%d FAILED\n" : "all tests passed\n", fails);
+    return fails ? 1 : 0;
+}

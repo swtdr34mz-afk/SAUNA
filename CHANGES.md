@@ -1,0 +1,14 @@
+# Changes
+
+## Unreleased
+- First release: a physical modelling synth in the spirit of the Erica Synths Steampipe
+- Steam blown into a pipe with feedback: push-pull, saturation, harmonics, split and polarity, auto tune across the keyboard
+- Four exciters: steam, reed, jet and lips, with embouchure, bell and brassiness
+- Real articulation: tongued attacks, legato slurs, chiff, breath noise that follows the tone, natural vibrato, ensemble unison
+- REVERBERATOR: a lush plate hall with spin, from a room to cathedral-size tails
+- STUDIO page: the exciters, the pipe's fine controls and an expression matrix for wheel, pressure, breath and slide
+- MPE: pressure as breath, slide as embouchure, bend per note. MPE players, tell us on Discord how it feels
+- Init and three SIGNATURE sounds: KESSELDRUCK, HOT STONES, AUFGUSS; a one-time welcome card on the first start
+- Tooltips and a manual for every control, section zoom, any window size, right-click for MIDI learn
+- Hearing guard: look-ahead limiter under -3 dBFS, harsh highs ridden, no CPU while nothing plays
+

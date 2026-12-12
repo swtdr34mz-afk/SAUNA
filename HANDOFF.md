@@ -109,3 +109,6 @@ build-tests/demo out/    # WAVs pro Preset + Pegel/CPU
 - Crackle with KESSELDRUCK, huge room + filter sweep: output ran into the soft knee at 0.5 and the old limiter (0.4 ms attack on the peak envelope) moved the gain inside the wave. Now 1 ms look-ahead limiter at 0.62 (gain smoothed, latency reported), knee 0.64, reverb wet x1.0 instead of x1.4. Test bigRoomSweep.
 - Release click (LIPS, mono glide, LPF open): x.fb jumped from DECAY to RELEASE t60 on note off inside the lip junction. Now cFb smoothed (20 ms). Test releaseClick (every exciter).
 - MPE with a real controller: not tested in-house, left to users (feedback via Discord). Before release still: manual + tooltips, Welcome card, homepage card.
+
+## Released
+- v0.1.0 out on 12.12.2026 (Windows, macOS .pkg/.zip, Linux). Homepage card + manual (manuals/sauna/), Discord post in #vst. Next changes: new branch, notes under ## Unreleased.

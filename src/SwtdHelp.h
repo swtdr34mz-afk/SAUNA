@@ -431,7 +431,12 @@ inline void fitToScreen(juce::Component &ed)
             return;
         const auto a = d->userArea;
         const double maxW = a.getWidth() - 16.0, maxH = a.getHeight() - 64.0;   /* only when it truly does not fit */
-        const double k = juce::jmin(1.0, maxW / c.getWidth(), maxH / c.getHeight());
+        /* the host's scale (HiDPI: the editor drawn 1.5 or 2 times larger) against the screen's own scale: in step,
+           they cancel out; out of step (a host that scales on top of Windows), the window is that much larger */
+        const double hs = juce::jmax(0.25, (double)c.getTransform().getScaleFactor());
+        const double eff = hs / juce::jmax(0.25, d->scale > 0.0 ? d->scale : 1.0);
+        const double w = c.getWidth() * juce::jmax(1.0, eff), h = c.getHeight() * juce::jmax(1.0, eff);
+        const double k = juce::jmin(1.0, maxW / w, maxH / h);
         if (k < 0.999)
             c.setSize(juce::jmax(1, (int)std::floor(c.getWidth() * k)), juce::jmax(1, (int)std::floor(c.getHeight() * k)));
     };
@@ -441,10 +446,11 @@ inline void fitToScreen(juce::Component &ed)
         d = ds.getPrimaryDisplay();
     fit(ed, d);
     juce::Component::SafePointer<juce::Component> sp(&ed);
-    juce::Timer::callAfterDelay(300, [sp, fit] {
-        if (sp != nullptr && sp->isShowing())
-            fit(*sp, juce::Desktop::getInstance().getDisplays().getDisplayForRect(sp->getScreenBounds()));
-    });
+    for (int ms : {300, 1500})   /* (and again later: some hosts set the HiDPI scale only after the window shows) */
+        juce::Timer::callAfterDelay(ms, [sp, fit] {
+            if (sp != nullptr && sp->isShowing())
+                fit(*sp, juce::Desktop::getInstance().getDisplays().getDisplayForRect(sp->getScreenBounds()));
+        });
 }
 
 /* ParamWatch: knobs moved outside the window - a hardware controller (MIDI learn), host automation - show up

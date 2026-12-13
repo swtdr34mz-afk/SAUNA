@@ -66,6 +66,7 @@ class SaunaEditor : public juce::AudioProcessorEditor
 public:
     explicit SaunaEditor(SaunaProcessor &);
     void resized() override;
+    void setScaleFactor(float newScale) override;
     bool sized = false;
 
 private:

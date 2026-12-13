@@ -1,6 +1,7 @@
 # Changes
 
 ## Unreleased
+- MIDI Learn in the plugin itself: right click on a control, "MIDI Learn", move a knob on your controller - works in every DAW (Ableton too) and the Standalone; "Forget MIDI" removes it; saved with the project <!-- no-announce -->
 
 ## 0.1.4
 - New REVERB key (next to PLAY and TUNE): out, the reverb is switched off completely and uses no CPU; MASTER VOLUME keeps working

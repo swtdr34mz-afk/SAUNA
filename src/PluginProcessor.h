@@ -8,11 +8,14 @@
 #include <atomic>
 #include <juce_audio_utils/juce_audio_utils.h>
 #include "sauna.h"
+#include "SwtdMidiLearn.h"
 #include "SwtdRemote.h"
 
-class SaunaProcessor : public juce::AudioProcessor
+class SaunaProcessor : public juce::AudioProcessor, public swtd::MidiLearnHost
 {
 public:
+    swtd::MidiLearn midiLearn;                   /* the plugin's own MIDI learn (saved with the project) */
+    swtd::MidiLearn &getMidiLearn() override { return midiLearn; }
     SaunaProcessor();
     ~SaunaProcessor() override = default;
 

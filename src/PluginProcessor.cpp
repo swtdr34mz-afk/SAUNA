@@ -152,6 +152,9 @@ void SaunaProcessor::prepareToPlay(double sampleRate, int samplesPerBlock)
 /* MIDI: JUCE's channels 1-16 are the engine's 0-15 (with MPE on, channel 1 is the master, the others one note each) */
 void SaunaProcessor::handleMidi(const juce::MidiMessage &m)
 {
+    /* a learned CC comes first (the fixed CCs below skip it); an MPE note's own CCs stay the note's */
+    if (midiLearn.handle(m, *this, false))
+        return;
     const int ch = juce::jlimit(0, 15, m.getChannel() - 1);
     if (m.isNoteOn())
         engine.noteOn(ch, m.getNoteNumber(), m.getFloatVelocity());
@@ -227,6 +230,7 @@ void SaunaProcessor::getStateInformation(juce::MemoryBlock &destData)
     state.setProperty("program", program, nullptr);
     state.setProperty("uiScale", uiScale.load(), nullptr);
     state.setProperty("uiScaleSet", uiScaleSet.load(), nullptr);
+    midiLearn.save(state, *this);
     if (auto xml = state.createXml())
         copyXmlToBinary(*xml, destData);
 }
@@ -239,6 +243,7 @@ void SaunaProcessor::setStateInformation(const void *data, int sizeInBytes)
             program = juce::jlimit(0, juce::jmax(0, programCount() - 1), (int)state.getProperty("program", 0));
             uiScale = juce::jlimit(0.3f, 2.0f, (float)state.getProperty("uiScale", 0.8f));
             uiScaleSet = (bool)state.getProperty("uiScaleSet", false);
+            midiLearn.load(state, *this);
             apvts.replaceState(state);
         }
 }

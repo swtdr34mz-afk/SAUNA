@@ -1,6 +1,8 @@
 # Changes
 
 ## Unreleased
+- New REVERB key (next to PLAY and TUNE): out, the reverb is switched off completely and uses no CPU; MASTER VOLUME keeps working
+- MIX at 0 also switches the reverb off by itself
 
 ## 0.1.3
 - Fixed: old hover-tip texts could stay on screen over the panel after the tip faded out (Windows, e.g. Studio One) until the window was resized. <!-- no-announce -->

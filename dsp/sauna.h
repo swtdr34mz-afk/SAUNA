@@ -61,6 +61,7 @@ class Engine
 
     void noteOn(int ch, int note, float vel);    /* ch 0..15 */
     void noteOff(int ch, int note);
+    bool reverbRunning() const;   /* the REVERBERATOR is being computed */
     void pitchBend(int ch, float v);             /* -1..1 */
     void pressure(int ch, float v);              /* channel pressure 0..1 */
     void polyPressure(int ch, int note, float v);

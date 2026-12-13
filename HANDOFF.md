@@ -113,3 +113,8 @@ build-tests/demo out/    # WAVs pro Preset + Pegel/CPU
 ## Released
 - v0.1.0 out on 12.12.2026 (Windows, macOS .pkg/.zip, Linux). Homepage card + manual (manuals/sauna/), Discord post in #vst. Next changes: new branch, notes under ## Unreleased.
 - HiDPI fix (Cubase 15, Windows 11 report): editor overrides setScaleFactor, refits with host scale vs display scale; SwtdHelp fitToScreen counts the editor transform (rechecks at 300 and 1500 ms). Snapshot HIDPI=1 checks 1/1.5/2/3. To roll out to all plugins (swtd-common) once confirmed.
+
+## 13.12.2026 evening: REVERB key (Discord wish)
+- REVERB key in the PLAY/TUNE box (PLAY 1280, TUNE 1356, REVERB 1432; lit = reverb on, drives R_BYPASS).
+- Engine: `revOff` = bypass or MIX < 0.0005 → wet fades to 0, dry to 1, then `rev.clear()`; the reverb is not computed until switched on again. `Engine::reverbRunning()` for tests; test `reverbOff` (no click, not computed, MASTER still works, comes back).
+- Manual (content.py sauna: REVERB ON, MIX, MASTER VOLUME) and TipsText.h updated.

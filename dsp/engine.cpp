@@ -408,6 +408,7 @@ struct Engine::Impl {
     float limT = 1.0f, limG = 1.0f, limAtt = 0.08f, limRel = 0.0001f;
     float revMixMod = 0.0f, sizeMod = 0.0f, volMod = 0.0f;
     float revMixS = 0.25f, wetS = 0.38f, dryS = 0.92f, masterS = 0.79f;
+    bool revOff = false;
     std::vector<float> bufL, bufR;
     Rng rng;
 
@@ -1035,7 +1036,7 @@ struct Engine::Impl {
     {
         std::fill(outL, outL + n, 0.0f);
         std::fill(outR, outR + n, 0.0f);
-        bool idle = decQuiet && (rev.asleep || p[R_BYPASS] > 0.5f);
+        bool idle = decQuiet && rev.asleep;
         for (auto &x : v)
             idle &= !x.active;
         if (idle)   /* nothing sounds: nothing to compute (the LFOs wait) */
@@ -1123,12 +1124,17 @@ struct Engine::Impl {
 
     void post(float *l, float *r, int n, bool any)
     {
-        bool bypass = p[R_BYPASS] > 0.5f;
-        if (any)
+        /* off: REVERB key out, or MIX at 0 (nothing modulating it) - fades to dry, then the reverb is not computed */
+        revOff = p[R_BYPASS] > 0.5f || revMixS < 0.0005f;
+        if (revOff && wetS < 1e-4f) {
+            if (!rev.asleep)
+                rev.clear();   /* (no old tail coming back when it is switched on again) */
+        } else if (any)
             rev.asleep = false;
-        bool runRev = !bypass && !rev.asleep;
+        bool runRev = !rev.asleep;
         /* MIX: 0 dry, 100 all wet (equal power in between) */
-        const float wetT = std::sin(revMixS * PI * 0.5f), dryT = std::cos(revMixS * PI * 0.5f), masterT = p[MASTER] * p[MASTER] * 1.4f;
+        const float wetT = revOff ? 0.0f : std::sin(revMixS * PI * 0.5f), dryT = revOff ? 1.0f : std::cos(revMixS * PI * 0.5f),
+                    masterT = p[MASTER] * p[MASTER] * 1.4f;
         const float ps = 1.0f - std::exp(-1.0f / (0.004f * sr));
         const float hfA = 1.0f - std::exp(-TWO_PI * 5000.0f / sr);
         const float dcA = std::exp(-TWO_PI * 8.0f / sr);
@@ -1143,6 +1149,9 @@ struct Engine::Impl {
                 rev.run(a, b, wl, wr, p[R_SPREAD]);
                 a = a * dry + wl * wet * 1.0f;
                 b = b * dry + wr * wet * 1.0f;
+            } else {
+                a *= dry;
+                b *= dry;
             }
             a *= master;
             b *= master;
@@ -1303,7 +1312,8 @@ int Engine::activeVoices() const
         k += y.active;
     return k;
 }
-bool Engine::sleeping() const { return activeVoices() == 0 && (d->rev.asleep || d->p[R_BYPASS] > 0.5f); }
+bool Engine::reverbRunning() const { return !d->rev.asleep; }
+bool Engine::sleeping() const { return activeVoices() == 0 && d->rev.asleep; }
 
 void paramText(int i, float v, char *out, int n)
 {

@@ -201,8 +201,49 @@ static void patchSwitchHeld()
         }
 }
 
+
+/* the REVERB key and MIX at 0: the reverb fades out without a click and is then not computed at all;
+   MASTER VOLUME keeps working; switched on again it comes back (empty, no old tail) */
+static void reverbOff()
+{
+    for (int how = 0; how < 2; ++how) {
+        Engine e;
+        e.prepare(SR, 256);
+        load(e, 1);
+        e.setParam(R_MIX, 0.6f);
+        std::vector<float> l(64), r(64);
+        float p1 = 0, p2 = 0, p3 = 0;
+        double held = 0, sw = 0;
+        const int cut = SR;
+        e.noteOn(0, 45, 0.9f);
+        for (int s = 0; s < SR * 2; s += 64) {
+            if (s == cut) { if (how == 0) e.setParam(R_BYPASS, 1); else e.setParam(R_MIX, 0.0f); }
+            e.render(l.data(), r.data(), 64);
+            for (int i = 0; i < 64; ++i) {
+                float d3 = l[i] - 3 * p1 + 3 * p2 - p3;
+                p3 = p2; p2 = p1; p1 = l[i];
+                int t = s + i;
+                if (t > SR / 2 && t < cut) held = std::max(held, (double)std::fabs(d3));
+                if (t >= cut && t < cut + SR / 20) sw = std::max(sw, (double)std::fabs(d3));
+            }
+        }
+        const char *nm = how == 0 ? "REVERB key" : "MIX at 0";
+        CHECK(sw < held * 1.3 + 0.002, "%s: click when it goes off %.4f vs held %.4f", nm, sw, held);
+        CHECK(!e.reverbRunning(), "%s: the reverb is still computed", nm);
+        std::vector<float> loud = run(e, SR / 4);
+        e.setParam(MASTER, 0.2f);
+        run(e, SR / 10);
+        std::vector<float> soft = run(e, SR / 4);
+        CHECK(peak(soft) < peak(loud) * 0.5f && peak(soft) > 0.0f, "%s: MASTER VOLUME does nothing", nm);
+        if (how == 0) e.setParam(R_BYPASS, 0); else e.setParam(R_MIX, 0.6f);
+        run(e, SR / 10);
+        CHECK(e.reverbRunning(), "%s: switched on again, the reverb does not run", nm);
+    }
+}
+
 int main()
 {
+    reverbOff();
     bigRoomSweep();
     modeSwitchHeld();
     patchSwitchHeld();

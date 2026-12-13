@@ -1,7 +1,7 @@
 # Changes
 
 ## Unreleased
-- HiDPI screens (e.g. Cubase on Windows at 150 % or 200 %): the window fits the screen again, resize corner included
+- HiDPI screens (Cubase on Windows at 150 % or 200 %): the window fits the screen, resize corner included <!-- no-announce -->
 
 ## 0.1.0
 - First release: a physical modelling synth in the spirit of the Erica Synths Steampipe

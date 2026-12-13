@@ -105,6 +105,14 @@ int main(int argc, char **argv)
         };
         dump(*panel, 0);
     }
+    if (std::getenv("HIDPI")) {   /* the host's HiDPI scale: the scaled window must fit the screen */
+        auto *d = juce::Desktop::getInstance().getDisplays().getPrimaryDisplay();
+        for (float hs : {1.0f, 1.5f, 2.0f, 3.0f}) {
+            ed->setScaleFactor(hs);
+            std::printf("host scale %.1f: editor %dx%d -> on screen %.0fx%.0f, screen %dx%d (display scale %.2f)\n", hs, ed->getWidth(), ed->getHeight(),
+                        ed->getWidth() * hs, ed->getHeight() * hs, d->userArea.getWidth(), d->userArea.getHeight(), d->scale);
+        }
+    }
     if (auto *z = std::getenv("ZOOM"); z && panel) {   /* one section, 2x */
         auto secs = panel->zoomSections();
         int k = std::atoi(z);

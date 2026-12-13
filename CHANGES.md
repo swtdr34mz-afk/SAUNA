@@ -1,6 +1,7 @@
 # Changes
 
 ## Unreleased
+- HiDPI screens (e.g. Cubase on Windows at 150 % or 200 %): the window fits the screen again, resize corner included
 
 ## 0.1.1
 - Switching MODE (POLY, MONO, UNISON) or the patch while keys are held no longer leaves notes hanging: held notes fade out

@@ -112,3 +112,4 @@ build-tests/demo out/    # WAVs pro Preset + Pegel/CPU
 
 ## Released
 - v0.1.0 out on 12.12.2026 (Windows, macOS .pkg/.zip, Linux). Homepage card + manual (manuals/sauna/), Discord post in #vst. Next changes: new branch, notes under ## Unreleased.
+- HiDPI fix (Cubase 15, Windows 11 report): editor overrides setScaleFactor, refits with host scale vs display scale; SwtdHelp fitToScreen counts the editor transform (rechecks at 300 and 1500 ms). Snapshot HIDPI=1 checks 1/1.5/2/3. To roll out to all plugins (swtd-common) once confirmed.

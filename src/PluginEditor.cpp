@@ -1021,23 +1021,6 @@ SaunaEditor::SaunaEditor(SaunaProcessor &p) : AudioProcessorEditor(&p), proc(p),
     }
 }
 
-/* the host's HiDPI scale (Cubase, Windows): the editor is drawn that much larger, so the largest size and the
-   fit to the screen are worked out again with it, or the window and its resize corner end up off the screen */
-void SaunaEditor::setScaleFactor(float newScale)
-{
-    AudioProcessorEditor::setScaleFactor(newScale);
-    const double W = SaunaPanel::W, H = SaunaPanel::H;
-    auto &ds = juce::Desktop::getInstance().getDisplays();
-    const auto *d = isShowing() ? ds.getDisplayForRect(getScreenBounds()) : ds.getPrimaryDisplay();
-    if (d != nullptr) {
-        const double eff = juce::jmax(1.0, (double)newScale / juce::jmax(0.25, d->scale > 0.0 ? d->scale : 1.0));
-        const auto a = d->userArea;
-        const double most = juce::jmax(0.35, juce::jmin((a.getWidth() - 40.0) / W, (a.getHeight() - 90.0) / H) / eff);
-        setResizeLimits((int)(W * 0.35), (int)(H * 0.35), (int)(W * most), (int)(H * most));
-    }
-    swtd::fitToScreen(*this);
-}
-
 void SaunaEditor::resized()
 {
     if (welcomeCard != nullptr)

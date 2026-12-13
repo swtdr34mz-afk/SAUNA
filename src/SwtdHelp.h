@@ -422,34 +422,59 @@ private:
  * (room for the DAW's window frame and title bar, so the resize corner stays reachable). Called at the end of the
  * editor's constructor; it shrinks the window, keeping its proportions, only when it would not fit - whether it is a
  * fresh install (no size kept yet) or a size kept from a bigger screen. Checked again once the window is on screen,
- * on the display it actually opened on. */
+ * on the display it actually opened on, and whenever the host changes its HiDPI scale (Cubase on Windows draws the
+ * editor 1.5 or 2 times larger): the scaled window has to fit, and the largest size the corner can drag to with it. */
 inline void fitToScreen(juce::Component &ed)
 {
     if (std::getenv("SWTD_NO_FIT") != nullptr) return;   /* headless size tests */
-    auto fit = [](juce::Component &c, const juce::Displays::Display *d) {
-        if (d == nullptr || c.getWidth() <= 0 || c.getHeight() <= 0)
-            return;
-        const auto a = d->userArea;
-        const double maxW = a.getWidth() - 16.0, maxH = a.getHeight() - 64.0;   /* only when it truly does not fit */
-        /* the host's scale (HiDPI: the editor drawn 1.5 or 2 times larger) against the screen's own scale: in step,
-           they cancel out; out of step (a host that scales on top of Windows), the window is that much larger */
-        const double hs = juce::jmax(0.25, (double)c.getTransform().getScaleFactor());
-        const double eff = hs / juce::jmax(0.25, d->scale > 0.0 ? d->scale : 1.0);
-        const double w = c.getWidth() * juce::jmax(1.0, eff), h = c.getHeight() * juce::jmax(1.0, eff);
-        const double k = juce::jmin(1.0, maxW / w, maxH / h);
-        if (k < 0.999)
-            c.setSize(juce::jmax(1, (int)std::floor(c.getWidth() * k)), juce::jmax(1, (int)std::floor(c.getHeight() * k)));
+    struct Fit : juce::ComponentListener
+    {
+        bool busy = false;
+        static const juce::Displays::Display *display(juce::Component &c)
+        {
+            auto &ds = juce::Desktop::getInstance().getDisplays();
+            const juce::Displays::Display *d = c.isShowing() ? ds.getDisplayForRect(c.getScreenBounds())
+                                                             : ds.getDisplayForPoint(juce::Desktop::getMousePosition());
+            return d != nullptr ? d : ds.getPrimaryDisplay();
+        }
+        static void apply(juce::Component &c, const juce::Displays::Display *d)
+        {
+            if (d == nullptr || c.getWidth() <= 0 || c.getHeight() <= 0)
+                return;
+            const auto a = d->userArea;
+            const double maxW = a.getWidth() - 16.0, maxH = a.getHeight() - 64.0;   /* only when it truly does not fit */
+            /* the host's scale against the screen's own: in step they cancel out; out of step (a host scaling on
+               top of Windows) the window is that much larger on screen */
+            const double hs = juce::jmax(0.25, (double)c.getTransform().getScaleFactor());
+            const double eff = juce::jmax(1.0, hs / juce::jmax(0.25, d->scale > 0.0 ? d->scale : 1.0));
+            if (auto *e = dynamic_cast<juce::AudioProcessorEditor *>(&c))
+                if (auto *k = e->getConstrainer(); k != nullptr && eff > 1.0)
+                    k->setMaximumSize(juce::jmax(k->getMinimumWidth(), juce::jmin(k->getMaximumWidth(), (int)(maxW / eff))),
+                                      juce::jmax(k->getMinimumHeight(), juce::jmin(k->getMaximumHeight(), (int)(maxH / eff))));
+            const double k = juce::jmin(1.0, maxW / (c.getWidth() * eff), maxH / (c.getHeight() * eff));
+            if (k < 0.999)
+                c.setSize(juce::jmax(1, (int)std::floor(c.getWidth() * k)), juce::jmax(1, (int)std::floor(c.getHeight() * k)));
+        }
+        void componentMovedOrResized(juce::Component &c, bool, bool) override
+        {
+            if (busy) return;
+            busy = true;
+            apply(c, display(c));
+            busy = false;
+        }
+        void componentBeingDeleted(juce::Component &c) override
+        {
+            c.removeComponentListener(this);
+            delete this;
+        }
     };
-    auto &ds = juce::Desktop::getInstance().getDisplays();
-    const juce::Displays::Display *d = ds.getDisplayForPoint(juce::Desktop::getMousePosition());
-    if (d == nullptr)
-        d = ds.getPrimaryDisplay();
-    fit(ed, d);
+    Fit::apply(ed, Fit::display(ed));
+    ed.addComponentListener(new Fit());   /* (a new HiDPI scale moves the editor's transform: it refits) */
     juce::Component::SafePointer<juce::Component> sp(&ed);
     for (int ms : {300, 1500})   /* (and again later: some hosts set the HiDPI scale only after the window shows) */
-        juce::Timer::callAfterDelay(ms, [sp, fit] {
+        juce::Timer::callAfterDelay(ms, [sp] {
             if (sp != nullptr && sp->isShowing())
-                fit(*sp, juce::Desktop::getInstance().getDisplays().getDisplayForRect(sp->getScreenBounds()));
+                Fit::apply(*sp, Fit::display(*sp));
         });
 }
 

@@ -1,6 +1,8 @@
 # Changes
 
 ## Unreleased
+
+## 0.1.4
 - New REVERB key (next to PLAY and TUNE): out, the reverb is switched off completely and uses no CPU; MASTER VOLUME keeps working
 - MIX at 0 also switches the reverb off by itself
 

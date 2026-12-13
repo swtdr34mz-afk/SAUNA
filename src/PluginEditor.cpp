@@ -179,7 +179,7 @@ public:
         if (press)
             press(false);
     }
-    swtd::Found tip() const { return {prmp, name == "TUNE" ? juce::String("AUTO TUNE") : name}; }
+    swtd::Found tip() const { return {prmp, name == "TUNE" ? juce::String("AUTO TUNE") : name == "REVERB" ? juce::String("REVERB ON") : name}; }
 
 private:
     bool down = false;
@@ -568,14 +568,28 @@ void Panel::build()
     toggle(keyAt(studioParts, 1357, 560, "SYM B"), P_SYMMODE);
     /* both pages: PLAY, TUNE, SYNC, STUDIO */
     {
-        auto *k = keyAt(commonParts, 1315, 1020, "PLAY");
+        auto *k = keyAt(commonParts, 1280, 1020, "PLAY");
         k->lit = [this] { return proc.playHeld.load() ? 1.0f : 0.0f; };
         k->press = [this](bool down) {
             if (down)
                 proc.playHeld = !proc.playHeld.load();
         };
     }
-    toggle(keyAt(commonParts, 1395, 1020, "TUNE"), P_AUTOTUNE);
+    toggle(keyAt(commonParts, 1356, 1020, "TUNE"), P_AUTOTUNE);
+    {   /* REVERB: lit while the reverb is on; out, it is not computed at all (MASTER VOLUME still works) */
+        auto *k = keyAt(commonParts, 1432, 1020, "REVERB");
+        auto *p = param(R_BYPASS);
+        k->prmp = p;
+        k->lit = [p] { return p->getValue() > 0.5f ? 0.0f : 1.0f; };
+        k->press = [this, p](bool down) {
+            if (!down)
+                return;
+            p->beginChangeGesture();
+            p->setValueNotifyingHost(p->getValue() > 0.5f ? 0.0f : 1.0f);
+            p->endChangeGesture();
+            touch(R_BYPASS);
+        };
+    }
     {
         auto *k = keyAt(commonParts, 1447, 1250, "SYNC");
         k->lit = [this] {
@@ -909,8 +923,9 @@ void Panel::renderBackground(juce::Graphics &g, bool studioPage)
             keyName(250.0f + 125.0f * (float)e, 320, EXN[e]);
         keyName(1357, 560, "SYM B");
     }
-    keyName(1315, 1020, "PLAY");
-    keyName(1395, 1020, "TUNE");
+    keyName(1280, 1020, "PLAY");
+    keyName(1356, 1020, "TUNE");
+    keyName(1432, 1020, "REVERB");
     keyName(1447, 1250, "SYNC");
     sui::print(g, "LFO SELECT", juce::Rectangle<float>(at(1322, 0).x - 50.0f, at(0, 1143).y - 6.0f, 100.0f, 12.0f), 9.5f);
     sui::print(g, "STUDIO", juce::Rectangle<float>(at(1868, 0).x - 40.0f, at(0, 560).y - KEY * 0.66f - 15.0f, 80.0f, 12.0f), 9.0f);

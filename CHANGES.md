@@ -1,6 +1,8 @@
 # Changes
 
 ## Unreleased
+
+## 0.1.2
 - HiDPI screens (e.g. Cubase on Windows at 150 % or 200 %): the window fits the screen again, resize corner included
 
 ## 0.1.1

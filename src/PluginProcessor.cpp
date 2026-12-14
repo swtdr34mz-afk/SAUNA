@@ -228,6 +228,7 @@ void SaunaProcessor::getStateInformation(juce::MemoryBlock &destData)
 {
     auto state = apvts.copyState();
     state.setProperty("program", program, nullptr);
+    state.setProperty("programName", getProgramName(program), nullptr);   /* (found by name if the list changed) */
     state.setProperty("uiScale", uiScale.load(), nullptr);
     state.setProperty("uiScaleSet", uiScaleSet.load(), nullptr);
     midiLearn.save(state, *this);
@@ -241,6 +242,17 @@ void SaunaProcessor::setStateInformation(const void *data, int sizeInBytes)
         if (xml->hasTagName(apvts.state.getType())) {
             auto state = juce::ValueTree::fromXml(*xml);
             program = juce::jlimit(0, juce::jmax(0, programCount() - 1), (int)state.getProperty("program", 0));
+            if (state.hasProperty("programName")) {   /* (a preset added or removed keeps the right one) */
+                const auto want = state.getProperty("programName").toString();
+                if (getProgramName(program) != want)
+                    for (int i = 0; i < programCount(); i++)
+                        if (getProgramName(i) == want) {
+                            program = i;
+                            break;
+                        }
+            }
+            state.removeProperty("programName", nullptr);
+            program = juce::jlimit(0, juce::jmax(0, programCount() - 1), program);   /* (never past the list: COMPARE reads it) */
             uiScale = juce::jlimit(0.3f, 2.0f, (float)state.getProperty("uiScale", 0.8f));
             uiScaleSet = (bool)state.getProperty("uiScaleSet", false);
             midiLearn.load(state, *this);

@@ -33,7 +33,7 @@ struct MidiLearnHost
     virtual MidiLearn &getMidiLearn() = 0;
 };
 
-class MidiLearn
+class MidiLearn : private juce::Timer
 {
 public:
     static constexpr int NONE = -1;
@@ -42,7 +42,10 @@ public:
     {
         for (auto &a : map)
             a.store(NONE);
+        for (auto &v : pending)
+            v.store(-1.0f);
     }
+    ~MidiLearn() override { stopTimer(); }
 
     /* ---- the audio thread ---- */
     /* true: the message was a learned (or just learned) CC and is used up */
@@ -65,18 +68,18 @@ public:
         const int idx = map[(size_t)cc].load();
         if (idx == NONE)
             return false;
-        auto &params = proc.getParameters();
-        if (idx < params.size())
-            if (auto *p = params[idx]) {
-                const float v = (float)m.getControllerValue() / 127.0f;
-                if (std::abs(p->getValue() - v) > 1.0e-4f)
-                    p->setValueNotifyingHost(v);
-            }
+        /* no host call from the audio thread: the value waits here, the message thread hands it on (with a gesture) */
+        owner.store(&proc);
+        pending[(size_t)cc].store((float)m.getControllerValue() / 127.0f);
         return true;
     }
 
     /* ---- the message thread ---- */
-    void learn(int paramIndex) { learning.store(paramIndex); }
+    void learn(int paramIndex)
+    {
+        learning.store(paramIndex);
+        startTimerHz(30);
+    }
     void cancel() { learning.store(NONE); }
     bool isLearning(int paramIndex) const { return paramIndex != NONE && learning.load() == paramIndex; }
     void forget(int paramIndex)
@@ -140,6 +143,11 @@ public:
                     }
         }
         state.removeChild(t, nullptr);
+        for (auto &a : map)
+            if (a.load() != NONE) {
+                startTimerHz(30);
+                break;
+            }
     }
 
     /* a right click on a control: the plugin's two items, then the host's menu (MIDI learn, automation ...) where
@@ -207,6 +215,40 @@ private:
         return !(cc == 0 || cc == 32 || cc == 6 || cc == 38 || (cc >= 96 && cc <= 101) || cc >= 120);
     }
     std::array<std::atomic<int>, 128> map;
+    /* the message thread: hand waiting CC values to the host, a gesture around each run of moves */
+    void timerCallback() override
+    {
+        auto *proc = owner.load();
+        if (proc == nullptr)
+            return;
+        auto &params = proc->getParameters();
+        for (int c = 0; c < 128; c++) {
+            const float v = pending[(size_t)c].exchange(-1.0f);
+            const int idx = map[(size_t)c].load();
+            auto *p = (idx != NONE && idx < params.size()) ? params[idx] : nullptr;
+            if (v >= 0.0f && p != nullptr) {
+                if (quiet[(size_t)c] < 0)
+                    p->beginChangeGesture();
+                quiet[(size_t)c] = 0;
+                if (std::abs(p->getValue() - v) > 1.0e-4f)
+                    p->setValueNotifyingHost(v);
+            } else if (quiet[(size_t)c] >= 0 && ++quiet[(size_t)c] > 9) {   /* ~0.3 s still: the move is over */
+                if (p != nullptr)
+                    p->endChangeGesture();
+                quiet[(size_t)c] = -1;
+            }
+        }
+    }
+    std::array<std::atomic<float>, 128> pending;   /* -1: nothing waiting */
+    std::array<int, 128> quiet = makeQuiet();      /* message thread: -1 no gesture open, else ticks without a move */
+    std::atomic<juce::AudioProcessor *> owner{nullptr};
+    static std::array<int, 128> makeQuiet()
+    {
+        std::array<int, 128> q;
+        q.fill(-1);
+        return q;
+    }
+
     std::atomic<int> learning{NONE};
     std::atomic<bool> changed{false};
 };

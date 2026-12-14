@@ -125,3 +125,9 @@ build-tests/demo out/    # WAVs pro Preset + Pegel/CPU
 - Exciter levels matched: EXC_LEVEL {1, 0.24, 0.2, 1.3}; KESSELDRUCK P_VOL 0.85 -> 0.654 (sounds as before).
 - JET only speaks with enough GAIN (like a flute); left as it is.
 - Test controlsDoSomething.
+
+## Rule (14.12.2026): the current sound stays the default – recordings only go into an OG mode
+- A user records the real Steampipe with C0PYC4T (device ERICA STEAMPIPE, 1.6.0). Whatever we learn from those
+  recordings must NOT change SAUNA's current sound. It goes into a new OG switch (a parameter, off by default, saved
+  with the patch): OG on = as close to the hardware as the recordings show. Old projects and the factory presets keep
+  sounding exactly as now. Test: with OG off, the output is bit-identical to the engine before OG (render a reference).

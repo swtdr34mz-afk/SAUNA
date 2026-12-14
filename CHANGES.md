@@ -1,6 +1,7 @@
 # Changes
 
 ## Unreleased
+- Knobs no longer flick backwards for a moment while turning (seen with MIDI controllers); the sound was never affected
 
 ## 0.1.5
 - MIDI Learn in the plugin itself: right click on a control, "MIDI Learn", move a knob on your controller - works in every DAW (Ableton too) and the Standalone; "Forget MIDI" removes it; saved with the project <!-- no-announce -->

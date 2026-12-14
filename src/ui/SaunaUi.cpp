@@ -301,8 +301,10 @@ void paintKnob(juce::Graphics &g, juce::Point<float> c, float d, float angle, ju
     float m = std::fmod(rot, period);
     if (m < 0)
         m += period;
-    const int q = juce::roundToInt(m / period * STEPS) % STEPS;
-    const float qrot = (float)q * period / (float)STEPS;
+    /* (rounded up to STEPS means one whole lobe on: the same picture as 0, but the angle must not fall back a lobe) */
+    const int qi = juce::roundToInt(m / period * STEPS);
+    const int q = qi % STEPS;
+    const float qrot = (float)qi * period / (float)STEPS;
     const float px = pixelsPerUnit(g);
     const juce::Image pic = knobPicture(d, px, q);
     const float S = d * 1.32f + 18.0f;

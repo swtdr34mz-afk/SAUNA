@@ -1,6 +1,8 @@
 # Changes
 
 ## Unreleased
+
+## 0.1.6
 - Knobs no longer flick backwards for a moment while turning (seen with MIDI controllers); the sound was never affected
 
 ## 0.1.5

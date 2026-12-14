@@ -4,6 +4,7 @@
 
 #include <algorithm>
 #include <map>
+#include <random>
 #include <cstdio>
 #include <cstring>
 
@@ -127,7 +128,6 @@ namespace swtd::remote
         std::function<void (juce::String action, juce::String id, double value, juce::String payload)> onCommand;   // message thread
 
         Server() : juce::Thread ("SWTD phone remote") {}
-        std::map<juce::String, double> lastSeq;   // the newest set per control (this thread only)
         ~Server() override { alive->store (false); stop(); }
 
         // several connections at once: a browser opens spare ones that send nothing for a while, and one of them
@@ -161,6 +161,8 @@ namespace swtd::remote
             boundPort = 0;
             const juce::ScopedLock sl (lock);
             lastSeen.clear();
+            lastSeq.clear();
+            bad.clear();
         }
 
         bool isRunning() const { return running.load(); }
@@ -285,12 +287,14 @@ namespace swtd::remote
             {
                 const juce::ScopedLock sl (lock);
                 const auto t = msNow();
-                if (t - badWindowStart > 60000) { badWindowStart = t; badTries = 0; }
-                if (badTries > 30) { respond (s, 429, "text/plain", "Slow down"); return; }
+                if (bad.size() > 256) bad.clear();
+                auto& b = bad[s.getHostName()];
+                if (t - b.start > 60000) { b.start = t; b.tries = 0; }
+                if (b.tries > 30) { respond (s, 429, "text/plain", "Slow down"); return; }
                 const auto it = req.query.find ("k");
                 if (it == req.query.end() || ! sameSecret (it->second, key))
                 {
-                    ++badTries;
+                    ++b.tries;
                     respond (s, 403, "text/plain", "Wrong key");
                     return;
                 }
@@ -329,9 +333,14 @@ namespace swtd::remote
                 if (action == "set" && arg ("s").isNotEmpty())
                 {
                     const double sq = arg ("s").getDoubleValue();
-                    auto& last = lastSeq[id];
-                    if (sq < last) { respond (s, 200, "application/json", "{\"ok\":true}"); return; }
-                    last = sq;
+                    bool stale = false;
+                    {
+                        const juce::ScopedLock sl (lock);
+                        auto& last = lastSeq[id];
+                        stale = sq < last;
+                        if (! stale) last = sq;
+                    }
+                    if (stale) { respond (s, 200, "application/json", "{\"ok\":true}"); return; }
                 }
                 juce::MessageManager::callAsync ([this, a = alive, action, id, v]
                 {
@@ -352,8 +361,9 @@ namespace swtd::remote
         juce::CriticalSection lock;
         juce::String layout { "{}" }, state { "{}" }, catalog { "[]" };
         std::map<juce::String, juce::int64> lastSeen;
-        int badTries = 0;
-        juce::int64 badWindowStart = 0;
+        std::map<juce::String, double> lastSeq;   // the newest set per control (several worker threads: under `lock`)
+        struct Bad { juce::int64 start = 0; int tries = 0; };
+        std::map<juce::String, Bad> bad;          // wrong keys per address: one device cannot lock out the others
     };
 
     // =============================================================================================
@@ -709,9 +719,11 @@ namespace swtd::remote
 
     static juce::String makeKey()
     {
-        juce::Random r (juce::Time::getHighResolutionTicks() ^ (juce::int64) juce::Time::currentTimeMillis());
+        // from the operating system's random source, not a clock-seeded one (that can be guessed)
+        std::random_device rd;
+        std::uniform_int_distribution<int> digit (0, 9);
         juce::String k;
-        for (int i = 0; i < 6; ++i) k << juce::String (r.nextInt (10));
+        for (int i = 0; i < 6; ++i) k << juce::String (digit (rd));
         return k;
     }
 
@@ -724,7 +736,11 @@ namespace swtd::remote
             juce::File (dump).replaceWithText (layoutJson() + "\nMISSING:" + missing.joinIntoString (",") + "\nSTATE:" + stateJson()
                                                + "\nCATALOG:" + catalogJson() + "\n");
         }
-        if (settings().getBoolValue ("enabled", false)) setEnabled (true);
+        // not at once: a plugin scan (Logic, auval) makes and drops instances, none of them should open a port
+        juce::Timer::callAfterDelay (2000, [this, a = alive]
+        {
+            if (a->load() && ! isEnabled() && settings().getBoolValue ("enabled", false)) setEnabled (true);
+        });
     }
 
     bool Remote::isEnabled() const { return server != nullptr && server->isRunning(); }

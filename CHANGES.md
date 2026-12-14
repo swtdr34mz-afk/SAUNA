@@ -1,6 +1,7 @@
 # Changes
 
 ## Unreleased
+- Fix: presets you moved or deleted (e.g. the Legacy folder) no longer come back on the next start or update. <!-- no-announce -->
 
 ## 0.1.7
 - PUSH now works with every exciter (REED, JET and LIPS too): how hard the pipe pushes back on the mouth. With STEAM its range is 0 to full (the old lower half was silent)

@@ -25,7 +25,7 @@ const Pre PRE[] = {
     {"KESSELDRUCK",
      {{P_EXCITER, 3}, {V_MODE, 1}, {S_LEGATO, 1}, {V_PORTA, 1}, {V_GLIDE, 0.18f}, {S_MIX, 0.05f}, {S_GAIN, 0.66f},
       {S_ATT, 0.06f}, {S_DEC, 0.4f}, {S_SUS, 0.8f}, {S_REL, 0.2f}, {S_VEL, 0.6f}, {S_CHIFF, 0.15f}, {P_EMB, 0.45f},
-      {P_BELL, 0.75f}, {P_BRASS, 0.65f}, {P_SAT, 0.45f}, {P_SYM, 0.3f}, {P_LPF, 56}, {P_VOL, 0.85f}, {P_DIFF, 0.15f}, {V_VIB, 0.06f},
+      {P_BELL, 0.75f}, {P_BRASS, 0.65f}, {P_SAT, 0.45f}, {P_SYM, 0.3f}, {P_LPF, 56}, {P_VOL, 0.654f}, {P_DIFF, 0.15f}, {V_VIB, 0.06f},
       {M_PRESS_GEN, 0.5f}, {M_PRESS_LPF, 0.2f}, {R_MIX, 0.12f}, {R_SIZE, 0.3f}, {-1, 0}}},
     /* POLY: struck hot stones - a split, stretched pipe hit by a burst of steam, a breath of push that keeps it glowing,
        a little grit in the saturator; pressure blows into it, the wheel opens it */

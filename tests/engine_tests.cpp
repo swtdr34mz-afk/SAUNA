@@ -6,6 +6,7 @@
 #include <cstdio>
 #include <cstring>
 #include <vector>
+#include <functional>
 
 using namespace sna;
 static int fails = 0;
@@ -241,8 +242,46 @@ static void reverbOff()
     }
 }
 
+/* reported: "some knobs do strange things". PUSH must act with every exciter, the four exciters about equally
+   loud, and HIGHPASS / LOWPASS still sounding at their ends (Init, a held C3) */
+static float heldLevel(std::function<void(Engine &)> set, float *bright = nullptr)
+{
+    Engine e;
+    e.prepare(SR, 256);
+    load(e, 0);
+    e.setParam(R_BYPASS, 1);
+    set(e);
+    e.noteOn(0, 48, 0.8f);
+    run(e, SR);
+    std::vector<float> o = run(e, SR / 2);
+    double ss = 0, ds = 0;
+    for (size_t i = 1; i < o.size(); ++i) { ss += o[i] * o[i]; ds += (o[i] - o[i - 1]) * (o[i] - o[i - 1]); }
+    if (bright) *bright = ss > 0 ? (float)std::sqrt(ds / ss) : 0.0f;
+    return (float)std::sqrt(ss / o.size());
+}
+static void controlsDoSomething()
+{
+    float lv[4];
+    for (int m = 0; m < 4; ++m) {
+        float b0, b1;
+        float l0 = heldLevel([m](Engine &e) { e.setParam(P_EXCITER, (float)m); e.setParam(P_PUSH, 0.15f); }, &b0);
+        float l1 = heldLevel([m](Engine &e) { e.setParam(P_EXCITER, (float)m); e.setParam(P_PUSH, 0.95f); }, &b1);
+        CHECK(std::fabs(l1 - l0) > 0.05f * l1 || std::fabs(b1 - b0) > 0.05f * b1, "exciter %d: PUSH does nothing (%.3f/%.3f, %.3f/%.3f)", m, l0, l1, b0, b1);
+        lv[m] = heldLevel([m](Engine &e) { e.setParam(P_EXCITER, (float)m); });
+    }
+    for (int m = 1; m < 4; ++m)
+        CHECK(lv[m] > lv[0] * 0.5f && lv[m] < lv[0] * 2.0f, "exciter %d is %.2fx as loud as STEAM", m, lv[m] / lv[0]);
+    float hp = heldLevel([](Engine &e) { e.setParam(P_HPF, PARAMS[P_HPF].max); });
+    float lp = heldLevel([](Engine &e) { e.setParam(P_LPF, PARAMS[P_LPF].min); });
+    float pu = heldLevel([](Engine &e) { e.setParam(P_PUSH, 0.1f); });
+    CHECK(hp > 0.02f, "HIGHPASS at its top: silent (%.4f)", hp);
+    CHECK(lp > 0.02f, "LOWPASS at its bottom: silent (%.4f)", lp);
+    CHECK(pu > 0.02f, "PUSH near its bottom: silent (%.4f)", pu);
+}
+
 int main()
 {
+    controlsDoSomething();
     reverbOff();
     bigRoomSweep();
     modeSwitchHeld();

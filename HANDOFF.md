@@ -118,3 +118,10 @@ build-tests/demo out/    # WAVs pro Preset + Pegel/CPU
 - REVERB key in the PLAY/TUNE box (PLAY 1280, TUNE 1356, REVERB 1432; lit = reverb on, drives R_BYPASS).
 - Engine: `revOff` = bypass or MIX < 0.0005 → wet fades to 0, dry to 1, then `rev.clear()`; the reverb is not computed until switched on again. `Engine::reverbRunning()` for tests; test `reverbOff` (no click, not computed, MASTER still works, comes back).
 - Manual (content.py sauna: REVERB ON, MIX, MASTER VOLUME) and TipsText.h updated.
+
+## 14.12.2026: knobs flicked, controls audit (PR #7 knob-flick, PR controls-audit)
+- Knob pointer jumped one lobe back at the 36-step wrap (SaunaUi.cpp paintKnob: qi not q for the angle). BA-55 had the same; fixed there by another chat (PR #18).
+- Audit (/tmp/audit/audit.cpp sweeps every knob on a held C3): PUSH only worked with STEAM; now pushD scales the pipe's push-back in REED/JET (1 + 0.6 push) and LIPS (2^((push-0.42)*1.6), 0.42 = as before). PUSH range 0..1, HPF max +6, LPF min +6 (LFO depth keeps the old spans in pm()).
+- Exciter levels matched: EXC_LEVEL {1, 0.24, 0.2, 1.3}; KESSELDRUCK P_VOL 0.85 -> 0.654 (sounds as before).
+- JET only speaks with enough GAIN (like a flute); left as it is.
+- Test controlsDoSomething.

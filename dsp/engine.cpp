@@ -194,7 +194,7 @@ struct Voice {
     int dLen = 8;
     float dg = 0.0f, drift = 0.0f;
     /* what the loop uses, sample by sample, gliding to the control step's targets (no zipper, no clicks when turned) */
-    float cLpA = 1.0f, cHpB = 0.99f, cNg = 0.1f, cNa = 0.1f, cPush = 0.0f, cVol = 0.5f, cDg = 0.0f, cDLen = 8.0f, cFb = 0.0f;
+    float cLpA = 1.0f, cHpB = 0.99f, cNg = 0.1f, cNa = 0.1f, cPush = 0.0f, pushD = 1.0f, cPushD = 1.0f, cVol = 0.5f, cDg = 0.0f, cDLen = 8.0f, cFb = 0.0f;
 };
 
 /* THE REVERBERATOR: a figure-of-eight plate tank (Dattorro's topology) - input diffusion, two cross-fed halves,
@@ -513,7 +513,9 @@ struct Engine::Impl {
     float pm(int param, int dest) const
     {
         const ParamDef &d = PARAMS[param];
-        return clampf(p[param] + lfoOff[dest] * (d.max - d.min) * 0.5f, d.min, d.max);
+        /* (the LFO's depth as before the ranges were trimmed on 14.12.2026: PUSH, HPF, LPF) */
+        const float span = param == P_PUSH ? 2.0f : param == P_HPF ? 84.0f : param == P_LPF ? 96.0f : d.max - d.min;
+        return clampf(p[param] + lfoOff[dest] * span * 0.5f, d.min, d.max);
     }
 
     /* everything a voice needs for the next CR samples */
@@ -701,12 +703,23 @@ struct Engine::Impl {
         if (!x.active || x.age < 2)
             x.cFb = x.fb;
         x.push = pm(P_PUSH, 5) * 1.4f;
+        /* REED, JET, LIPS: PUSH is how hard the pipe pushes back on the mouth. REED and JET only speak above a
+           threshold, so their whole travel lies above it; LIPS: at 0.42 (where it starts) as before */
+        {
+            const float pu = clampf(pm(P_PUSH, 5), 0.0f, 1.0f);
+            x.pushD = x.mode == 1 || x.mode == 2 ? 1.0f + 0.6f * pu : std::exp2((pu - 0.42f) * 1.6f);
+        }
+        if (!x.active || x.age < 2)
+            x.cPushD = x.pushD;
         x.satH = pm(P_SAT, 6);
         float sym = pm(P_SYM, 7);
         bool modeB = p[P_SYMMODE] > 0.5f;
         x.symA = modeB ? 0.0f : sym * 0.7f;
         x.symB = modeB ? sym * 0.12f * period : 0.0f;
         x.vol = p[P_VOL] * (1.0f + lfoTo(14) * 0.5f);
+        /* the four exciters at about the same loudness (measured over many settings, STEAM = 1) */
+        static const float EXC_LEVEL[4] = {1.0f, 0.24f, 0.2f, 1.3f};
+        x.vol *= EXC_LEVEL[x.mode & 3];
         /* the exciters (after the STK family of wind models): REED a reed table, JET a jet delay and its cubic,
            LIPS a resonant lip; the EMBOUCHURE bites, shortens the jet or tightens the lips */
         const float em = x.emb;
@@ -761,6 +774,7 @@ struct Engine::Impl {
             x.cNg += (x.ng - x.cNg) * sm;
             x.cNa += (x.na - x.cNa) * sm;
             x.cPush += (x.push - x.cPush) * sm;
+            x.cPushD += (x.pushD - x.cPushD) * sm;
             x.cVol += (x.vol - x.cVol) * sm;
             x.cDg += (x.dg - x.cDg) * smD;
             x.cFb += (x.fb - x.cFb) * smD;   /* (the key let go: the pipe's decay eases over, never a step in the loop) */
@@ -801,13 +815,13 @@ struct Engine::Impl {
             float z;
             switch (x.mode) {
             case 1: {   /* REED: the pressure across the reed opens or closes it */
-                float pd = -0.95f * x.cFb * o - steam;
+                float pd = -0.95f * x.cFb * o * x.cPushD - steam;
                 float rt = clampf(x.reedOff + x.reedSlope * pd, -1.0f, 1.0f);
                 z = steam + pd * rt;
                 break;
             }
             case 2: {   /* JET: the air sheet crosses the mouth, a little late, and flips around the edge */
-                float pd = 1.4f * steam + 0.5f * x.cFb * o;   /* the bore's return arrives inverted at the open mouth */
+                float pd = 1.4f * steam + 0.5f * x.cFb * o * x.cPushD;   /* the bore's return arrives inverted at the open mouth */
                 x.dj.push(pd);
                 float jo = x.dj.read(std::max(1.0f, x.jetLen - 1.0f));
                 z = clampf(jo * (jo * jo - 1.0f), -1.0f, 1.0f) - 0.5f * x.cFb * o;
@@ -815,9 +829,9 @@ struct Engine::Impl {
             }
             case 3: {   /* LIPS: the lips are a resonance of their own, driven by the pressure in the mouthpiece;
                            their opening lets the breath through in bursts (the tighter, the higher the natural tone) */
-                float y = x.lb0 * (o - x.lx2) - x.la1 * x.lz1 - x.la2 * x.lz2;   /* a resonant band-pass, gain 1 */
+                float y = x.lb0 * (o * x.cPushD - x.lx2) - x.la1 * x.lz1 - x.la2 * x.lz2;   /* a resonant band-pass, gain 1 */
                 x.lx2 = x.lx1;
-                x.lx1 = o;
+                x.lx1 = o * x.cPushD;
                 x.lz2 = x.lz1;
                 x.lz1 = y;
                 float open = clampf(0.5f + 2.0f * y, 0.0f, 1.0f);

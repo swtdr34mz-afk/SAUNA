@@ -1,6 +1,9 @@
 # Changes
 
 ## Unreleased
+- PUSH now works with every exciter (REED, JET and LIPS too): how hard the pipe pushes back on the mouth. With STEAM its range is 0 to full (the old lower half was silent)
+- The four exciters now sit at about the same volume, so switching EXCITER no longer jumps in level
+- HIGHPASS and LOWPASS keep the pipe sounding at their ends (their silent ends are trimmed)
 
 ## 0.1.6
 - Knobs no longer flick backwards for a moment while turning (seen with MIDI controllers); the sound was never affected

@@ -30,12 +30,12 @@ P(P_DECKEY, "p_deckey", "Decay Keytrack",0.0f, 1.0f, 0.3f,  C)   /* higher notes
 P(P_SPLIT,  "p_split",  "Split",         0.0f, 1.0f, 0.0f,  S)
 P(P_SPLITPT,"p_splitpt","Split Point",   0.05f, 0.95f, 0.38f, C)
 P(P_POL,    "p_pol",    "Polarity",      0.0f, 1.0f, 0.0f,  S)   /* on: odd harmonics (closed pipe) */
-P(P_PUSH,   "p_push",   "Push",         -1.0f, 1.0f, 0.42f, C)
+P(P_PUSH,   "p_push",   "Push",         0.0f, 1.0f, 0.42f, C)
 P(P_SAT,    "p_sat",    "Saturation",    0.0f, 1.0f, 0.3f,  C)   /* soft .. hard clipping */
 P(P_SYM,    "p_sym",    "Symmetry",      0.0f, 1.0f, 0.0f,  C)
 P(P_SYMMODE,"p_symmode","Sym Mode",      0.0f, 1.0f, 0.0f,  I)   /* A: shaper, B: self phase modulation */
-P(P_HPF,    "p_hpf",    "HPF",         -36.0f, 48.0f, -24.0f, C) /* semitones from the note */
-P(P_LPF,    "p_lpf",    "LPF",         -12.0f, 84.0f, 38.0f, C)
+P(P_HPF,    "p_hpf",    "HPF",         -36.0f, 6.0f, -24.0f, C) /* semitones from the note */
+P(P_LPF,    "p_lpf",    "LPF",         6.0f, 84.0f, 38.0f, C)
 P(P_DECAY,  "p_decay",  "Feedback Decay",0.0f, 1.0f, 0.85f, C)   /* T60 10 ms .. 60 s (log), note on */
 P(P_RELEASE,"p_release","Feedback Release",0.0f,1.0f,0.30f, C)  /* note off */
 P(P_HPCOMP, "p_hpcomp", "HP Comp",       0.0f, 1.0f, 1.0f,  C)

@@ -1,6 +1,8 @@
 # Changes
 
 ## Unreleased
+
+## 0.1.11
 - Much lighter on the CPU, above all in UNISON: the pipes' auto tune takes turns instead of all measuring at once (that caused the spikes), measures more cleverly and looks less often once a note is in tune. Well under half the CPU in UNISON, the spikes gone. Same sound, same tuning
 
 ## 0.1.10

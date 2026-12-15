@@ -84,3 +84,5 @@ P(M_##S##_EMB, "m_" s "_emb", "Mod " s " > Embouchure",-1.0f, 1.0f, e, C)
 MX("wheel", WHEEL, 0.0f, 0.3f, 0.0f) MX("press", PRESS, 0.45f, 0.0f, 0.0f) MX("breath", BREATH, 0.6f, 0.0f, 0.0f)
 MX("slide", SLIDE, 0.0f, 0.0f, 0.35f)
 #undef MX
+/* OG: the knobs and the pipe as the measured Erica Synths Steampipe (C0PYC4T recordings, 14.12.2026); off: SAUNA as it was */
+P(P_OG,     "p_og",     "OG",            0.0f, 1.0f, 0.0f,  S)

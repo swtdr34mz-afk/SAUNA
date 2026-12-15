@@ -32,6 +32,29 @@ inline float ftanh(float x)
 inline float mtof(float m) { return 440.0f * std::pow(2.0f, (m - 69.0f) / 12.0f); }
 /* 0..1 onto lo..hi on a log scale */
 inline float logmap(float x, float lo, float hi) { return lo * std::pow(hi / lo, clampf(x, 0.0f, 1.0f)); }
+/* OG: the hardware's PIPE LPF knob (measured at C2). Below 44 % the pipe does not speak; between 44 and 59 % it
+   starts, weak at first, already near its full colour; from there it hardly brightens until the last eighth.
+   ogLpf: semitones over the note in and out; ogLpfDb: the level of the weak start */
+inline float ogLerp(const float (*t)[2], int n, float u)
+{
+    if (u <= t[0][0]) return t[0][1];
+    for (int i = 1; i < n; ++i)
+        if (u <= t[i][0]) return t[i - 1][1] + (t[i][1] - t[i - 1][1]) * (u - t[i - 1][0]) / (t[i][0] - t[i - 1][0]);
+    return t[n - 1][1];
+}
+/* SAUNA's knob is laid over the hardware's useful part (44..100 %): every patch keeps sounding when OG goes on, the
+   bottom of the knob is the hardware's weak start */
+inline float ogU(float semis) { return 0.44f + 0.56f * clampf((semis - 6.0f) / 78.0f, 0.0f, 1.0f); }
+inline float ogLpf(float semis)
+{
+    static const float T[][2] = {{0.0f, -12.0f}, {0.44f, 2.0f}, {0.5f, 44.0f}, {0.59f, 48.0f}, {0.88f, 54.0f}, {1.0f, 64.0f}};
+    return ogLerp(T, 6, ogU(semis));
+}
+inline float ogLpfDb(float semis)
+{
+    static const float T[][2] = {{0.44f, -40.0f}, {0.47f, -14.0f}, {0.5f, -7.0f}, {0.53f, -3.3f}, {0.56f, -2.5f}, {0.59f, 0.0f}};
+    return ogLerp(T, 6, ogU(semis));
+}
 
 struct Rng {
     uint32_t s = 0x9e3779b9u;
@@ -547,6 +570,14 @@ struct Engine::Impl {
         float kt = std::pow(2.0f, -p[S_KEYT] * (x.pitch - 60.0f) / 12.0f);
         float att = logmap(p[S_ATT], 0.001f, 10.0f) * kt, dec = logmap(p[S_DEC], 0.005f, 20.0f) * kt;
         float rel = logmap(p[S_REL], 0.005f, 20.0f) * kt;
+        const bool og = p[P_OG] > 0.5f;
+        if (og) {
+            /* OG (measured on the hardware): the steam's times double about every 8 % of the knob, and the pipe takes
+               its time to speak (about 0.13 s at C3, longer low, shorter high) */
+            att = std::max(0.9f * std::exp2((p[S_ATT] - 0.5f) * 14.0f), 0.09f * std::pow(f0 / 131.0f, -0.75f)) * kt;
+            dec = 0.6f * std::pow(2.3f, (p[S_DEC] - 0.5f) * 12.0f) * kt;
+            rel = 0.8f * std::pow(2.9f, (p[S_REL] - 0.5f) * 12.0f) * kt;
+        }
         float e = x.env.step(att, dec, p[S_SUS], rel, sr, CR);
         float velAmt = 1.0f - p[S_VEL] * (1.0f - x.vel);
         float gain = clampf(pm(S_GAIN, 1) + mod(x, M_WHEEL_GEN), 0.0f, 1.0f);
@@ -566,7 +597,7 @@ struct Engine::Impl {
         /* LIPS: a bore twice as long, the lips pick the harmonic (like a real horn's natural tones) */
         float period = vsr / f0 * (x.pol < 0.0f ? 0.5f : x.mode == 3 ? 2.0f : 1.0f);
         float w0 = TWO_PI * f0 / vsr;
-        float lpSemis = pm(P_LPF, 10) + mod(x, M_WHEEL_LPF) * 48.0f + vib * 4.0f;
+        float lpSemis = (og ? ogLpf(pm(P_LPF, 10)) : pm(P_LPF, 10)) + mod(x, M_WHEEL_LPF) * 48.0f + vib * 4.0f;
         float hpSemis = pm(P_HPF, 9) + mod(x, M_WHEEL_HPF) * 48.0f;
         float lpHz = mtof(x.pitch + lpSemis), hpHz = mtof(x.pitch + hpSemis);
         x.lpA = lpHz > vsr * 0.45f ? 1.0f : 1.0f - std::exp(-TWO_PI * lpHz / vsr);
@@ -698,6 +729,9 @@ struct Engine::Impl {
         x.split = p[P_SPLIT] > 0.5f;
         float decT = logmap(clampf(pm(P_DECAY, 11), 0.0f, 1.0f), 0.01f, 60.0f), relT = logmap(p[P_RELEASE], 0.01f, 60.0f);
         float t60 = (x.gate || x.sustained ? decT : relT) * std::pow(2.0f, -p[P_DECKEY] * (x.pitch - 60.0f) / 12.0f);
+        if (og && !(x.gate || x.sustained))   /* OG: the hardware's pipe rings on after the key (-20 dB in 0.37 s up to
+                                                 C3, shorter above); in this loop -20 dB comes at about T60 / 9 */
+            t60 = std::max(t60, 9.0f * 0.37f * std::pow(std::max(f0, 131.0f) / 131.0f, -0.55f));
         float loopLen = period;
         x.fb = std::min(std::pow(10.0f, -3.0f * loopLen / (t60 * vsr)), 0.99995f);
         if (!x.active || x.age < 2)
@@ -720,6 +754,8 @@ struct Engine::Impl {
         /* the four exciters at about the same loudness (measured over many settings, STEAM = 1) */
         static const float EXC_LEVEL[4] = {1.0f, 0.24f, 0.2f, 1.3f};
         x.vol *= EXC_LEVEL[x.mode & 3];
+        if (og)   /* OG: SATURATION gets louder as on the hardware (+4.5 dB over the knob, SAUNA has +2); LPF's weak start */
+            x.vol *= (1.0f + 0.35f * p[P_SAT]) * std::pow(10.0f, ogLpfDb(pm(P_LPF, 10)) / 20.0f);
         /* the exciters (after the STK family of wind models): REED a reed table, JET a jet delay and its cubic,
            LIPS a resonant lip; the EMBOUCHURE bites, shortens the jet or tightens the lips */
         const float em = x.emb;

@@ -60,6 +60,8 @@ static const swtd::TipText kTips[] = {
     { "AUTO TUNE", u8"The TUNE key: the pipe listens to itself and stays in tune when the filters pull it." },
     { "DELAY BOX REVERB ON", u8"The REVERB key: lit, the hall is on. Out, the hall is off and costs no CPU at all. MASTER VOLUME still works." },
     { "REVERB ON", u8"The REVERB key: lit, the hall is on. Out, the hall is off and costs no CPU at all. MASTER VOLUME still works." },
+    { "DELAY BOX OG MODE", u8"The OG key: the knobs and the pipe as a measured hardware unit. The pipe takes its time to speak and rings on after the key, PIPE LPF starts weak and stays dark until the top. Out: SAUNA as you know it." },
+    { "OG MODE", u8"The OG key: the knobs and the pipe as a measured hardware unit. The pipe takes its time to speak and rings on after the key, PIPE LPF starts weak and stays dark until the top. Out: SAUNA as you know it." },
     { "REVERBERATOR MIX", u8"Dry to wet. At 0 the hall switches itself off." },
     { "MIX", u8"Dry to wet. At 0 the hall switches itself off." },
     { "REVERBERATOR SIZE", u8"From a room to a cathedral." },

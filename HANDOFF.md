@@ -131,3 +131,11 @@ build-tests/demo out/    # WAVs pro Preset + Pegel/CPU
   recordings must NOT change SAUNA's current sound. It goes into a new OG switch (a parameter, off by default, saved
   with the patch): OG on = as close to the hardware as the recordings show. Old projects and the factory presets keep
   sounding exactly as now. Test: with OG off, the output is bit-identical to the engine before OG (render a reference).
+
+## 15.12.2026: OG mode (PR og-mode, on hold until the owner says go)
+- Recordings: a user's Steampipe via C0PYC4T 1.6.0 (default patch FINE run, 5 full runs on presets 2-6, PRESETS run programs 6-70; 1-5 and the last 8 may follow). Local copies were in /tmp/sp (not in the repo).
+- P_OG (last parameter, default 0, saved with the patch, OG key left of the display). Off: bit-identical (143 test notes compared against the engine before).
+- On (engine.cpp, all behind `og`): steam A/D/R curves from the measurements; attack floor 0.09 s * (f0/131)^-0.75 (the pipe's speaking time); pipe ring-down after the key T60 >= 9 * 0.37 s * (f0/131)^-0.55; PIPE LPF: SAUNA's knob laid over the hardware's 44..100 % (ogLpf / ogLpfDb: weak start, dark plateau, bright last eighth); SATURATION +35 % level.
+- Match (hardware / OG): rise at C3 0.13/0.12 s, C2 0.20/0.23; release ring C3 0.37/0.24; brightness (centroid) C2 1186/1260 Hz (normal 3017).
+- Harness: /tmp/og (sim.cpp renders C0PYC4T steps, hw.py measures, cmp.py compares). Test ogMode.
+- Next: the owner listens; the rest of the presets could refine OG (each preset's brightness and ring).

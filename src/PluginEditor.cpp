@@ -177,7 +177,7 @@ public:
         if (press)
             press(false);
     }
-    swtd::Found tip() const { return {prmp, name == "TUNE" ? juce::String("AUTO TUNE") : name == "REVERB" ? juce::String("REVERB ON") : name}; }
+    swtd::Found tip() const { return {prmp, name == "TUNE" ? juce::String("AUTO TUNE") : name == "REVERB" ? juce::String("REVERB ON") : name == "OG" ? juce::String("OG MODE") : name}; }
 
 private:
     bool down = false;
@@ -574,6 +574,8 @@ void Panel::build()
         };
     }
     toggle(keyAt(commonParts, 1356, 1020, "TUNE"), P_AUTOTUNE);
+    /* OG: knobs and pipe as the measured hardware (off: SAUNA's own voicing) */
+    toggle(keyAt(commonParts, 1580, 395, "OG"), P_OG);
     {   /* REVERB: lit while the reverb is on; out, it is not computed at all (MASTER VOLUME still works) */
         auto *k = keyAt(commonParts, 1432, 1020, "REVERB");
         auto *p = param(R_BYPASS);
@@ -924,6 +926,7 @@ void Panel::renderBackground(juce::Graphics &g, bool studioPage)
     keyName(1280, 1020, "PLAY");
     keyName(1356, 1020, "TUNE");
     keyName(1432, 1020, "REVERB");
+    keyName(1580, 395, "OG");
     keyName(1447, 1250, "SYNC");
     sui::print(g, "LFO SELECT", juce::Rectangle<float>(at(1322, 0).x - 50.0f, at(0, 1143).y - 6.0f, 100.0f, 12.0f), 9.5f);
     sui::print(g, "STUDIO", juce::Rectangle<float>(at(1868, 0).x - 40.0f, at(0, 560).y - KEY * 0.66f - 15.0f, 80.0f, 12.0f), 9.0f);

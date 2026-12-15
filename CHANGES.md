@@ -1,6 +1,7 @@
 # Changes
 
 ## Unreleased
+- New OG key: the knobs and the pipe as a measured Erica Synths Steampipe. The pipe takes its time to speak and rings on after the key, PIPE LPF starts weak and stays dark until the top, the steam envelope's times follow the hardware's knobs, SATURATION gets louder. Off (the default): SAUNA sounds exactly as before
 
 ## 0.1.9
 - Fix: a fast swipe on the phone remote could crash the DAW; a wrong key from one device no longer locks out your phone. <!-- no-announce -->

@@ -1010,6 +1010,7 @@ SaunaEditor::SaunaEditor(SaunaProcessor &p) : AudioProcessorEditor(&p), proc(p),
     setSize((int)std::lround(W * sc.start), (int)std::lround(H * sc.start));
     help.withManual(kManual, juce::String::fromUTF8("SAUNA"));
     addAndMakeVisible(help);
+    help.kofiSide(-1);   /* Ko-fi left of the ?, inside the frame */
     help.place(0.905f, 0.145f, 0.017f);
     swtd::fitToScreen(*this);
     tips.setFinder([](juce::Component &c, juce::Point<int>) -> swtd::Found {
@@ -1058,6 +1059,7 @@ void SaunaEditor::resized()
 {
     if (welcomeCard != nullptr)
         welcomeCard->setBounds(getLocalBounds());
+    help.kofiSide(-1);   /* Ko-fi left of the ?, inside the frame */
     help.place(0.905f, 0.145f, 0.017f);
     const float s = (float)getWidth() / (float)SaunaPanel::W;
     zoom.resized();

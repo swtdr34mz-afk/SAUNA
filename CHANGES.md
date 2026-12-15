@@ -1,6 +1,9 @@
 # Changes
 
 ## Unreleased
+- New sound, from recordings of the hardware: the knobs and the pipe now behave like a measured Erica Synths Steampipe. The pipe takes its time to speak and rings on after the key, it is darker and opens up at the top of PIPE LPF, the steam envelope's times follow the hardware's knobs, SATURATION gets louder
+- New OG key: back to SAUNA's first sound. Projects and saved patches from before load with OG on, so they sound as they did
+- REED, JET and LIPS keep the same pitch at 96 and 192 kHz (LIPS could jump up at 192 kHz)
 
 ## 0.1.9
 - Fix: a fast swipe on the phone remote could crash the DAW; a wrong key from one device no longer locks out your phone. <!-- no-announce -->

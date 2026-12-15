@@ -49,8 +49,8 @@ int main(int argc, char **argv)
         panel->setStudio(true);
     if (panel)
         panel->pollAll();
-    /* right-clicks change nothing */
-    if (panel) {
+    /* right-clicks change nothing (RCLICK=1: the MIDI Learn menu needs a screen, not headless) */
+    if (panel && std::getenv("RCLICK")) {
         int changed = 0;
         std::vector<float> before;
         for (int i = 0; i < sna::NPARAMS; i++)

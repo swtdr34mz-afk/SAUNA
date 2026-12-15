@@ -205,7 +205,7 @@ struct Voice {
     /* auto tune */
     bool tuneOn = false;
     float corr = 1.0f, tunePeriod = 100.0f;
-    int tuneTick = 0;
+    int tuneTick = 0, tuneCalm = 0;   /* (calm: looks in a row that found it in tune) */
     /* the exciters beyond steam, the bell, articulation, vibrato, ensemble */
     int mode = 0, pend = 0;
     Delay dj;
@@ -410,7 +410,7 @@ int paramIndex(const char *id)
 
 struct Engine::Impl {
     float smooth2ms = 0.005f, smooth1ms = 0.007f, smooth20ms = 0.0005f;
-    int tuneEvery = 24;
+    int tuneEvery = 24, tuneBudget = 1, tuneLooks = 0;   /* (one voice looks per control step: no spikes when many start at once) */
     float sr = 48000.0f, vsr = 96000.0f;   /* the voices run at twice the rate: a smoother, cleaner loop */
     float p[NPARAMS];
     Voice v[NV];
@@ -658,44 +658,64 @@ struct Engine::Impl {
            the voice measures its own period and pulls the delay until it plays in tune (learnt per key) */
         x.tunePeriod = vsr / f0;
         x.tuneOn = p[P_AUTOTUNE] > 0.5f && (x.mode != 0 || std::fabs(p[P_PUSH]) > 0.08f);
-        if (x.tuneOn && ++x.tuneTick >= tuneEvery && x.energy > 1e-4f && x.age > 8) {
+        if (x.tuneOn && ++x.tuneTick >= tuneEvery * (x.tuneCalm >= 3 ? 4 : 1) && tuneBudget > 0 && x.energy > 1e-4f && x.age > 8) {
             /* the period the ear hears: where the last ~40 ms of the pipe best repeat (autocorrelation, near the
-               target only); the delay is pulled towards it a little each time and learnt per key */
+               target only); the delay is pulled towards it a little each time and learnt per key.
+               (cost: one voice per control step; a coarse look over every other lag, then the best one and its
+               neighbours in full; once in tune it looks four times less often) */
             x.tuneTick = 0;
+            --tuneBudget;
+            ++tuneLooks;
             float P = x.tunePeriod;
             const float wlo = 0.9f, whi = 1.1f;
             int lo = (int)(P * wlo), hi = (int)(P * whi) + 1;
             int W = std::min((int)(0.04f * vsr), x.da.size() - hi - 8);
             if (W > 64 && lo > 4) {
-                float best = -1.0f, c[3] = {0, 0, 0};
-                int bi = lo;
-                std::vector<float> &cc = acBuf;
-                cc.assign((size_t)(hi - lo + 1), 0.0f);
-                for (int lag = lo; lag <= hi; ++lag) {
+                auto corrAt = [&](int lag, int stride) {
                     float sxy = 0.0f, sxx = 0.0f, syy = 0.0f;
-                    for (int i = 0; i < W; i += 2) {
+                    for (int i = 0; i < W; i += stride) {
                         float a0 = x.da.tap(i), b0 = x.da.tap(i + lag);
                         sxy += a0 * b0;
                         sxx += a0 * a0;
                         syy += b0 * b0;
                     }
-                    float r = sxy / std::sqrt(sxx * syy + 1e-20f);
-                    cc[(size_t)(lag - lo)] = r;
+                    return sxy / std::sqrt(sxx * syy + 1e-20f);
+                };
+                float cb = -2.0f;
+                int cbi = lo;
+                for (int lag = lo; lag <= hi; lag += 2) {
+                    float r = corrAt(lag, 8);
+                    if (r > cb) {
+                        cb = r;
+                        cbi = lag;
+                    }
+                }
+                /* the full look around the coarse best */
+                float best = -1.0f, c[3] = {0, 0, 0};
+                int bi = cbi;
+                std::vector<float> &cc = acBuf;
+                const int flo = std::max(lo, cbi - 3), fhi = std::min(hi, cbi + 3);
+                cc.assign((size_t)(fhi - flo + 1), 0.0f);
+                for (int lag = flo; lag <= fhi; ++lag) {
+                    float r = corrAt(lag, 2);
+                    cc[(size_t)(lag - flo)] = r;
                     if (r > best) {
                         best = r;
                         bi = lag;
                     }
                 }
-                if (best > 0.6f && bi > lo && bi < hi) {
-                    c[0] = cc[(size_t)(bi - lo - 1)];
-                    c[1] = cc[(size_t)(bi - lo)];
-                    c[2] = cc[(size_t)(bi - lo + 1)];
+                if (best > 0.6f && bi > flo && bi < fhi) {
+                    c[0] = cc[(size_t)(bi - flo - 1)];
+                    c[1] = cc[(size_t)(bi - flo)];
+                    c[2] = cc[(size_t)(bi - flo + 1)];
                     float den = c[0] - 2.0f * c[1] + c[2];
                     float meas = (float)bi + (std::fabs(den) > 1e-9f ? 0.5f * (c[0] - c[2]) / den : 0.0f);
                     float r = clampf(P / meas, 0.97f, 1.03f);
+                    x.tuneCalm = std::fabs(r - 1.0f) < 0.002f ? x.tuneCalm + 1 : 0;
                     x.corr = x.mode == 2 ? clampf(x.corr * std::pow(r, 0.45f), 0.55f, 1.6f) : clampf(x.corr * std::pow(r, 0.45f), 0.85f, 1.15f);
                     tuneMem[x.mode & 3][x.note & 127] = x.corr;
-                }
+                } else
+                    x.tuneCalm = 0;
             }
         }
         if (x.mode == 2) {
@@ -965,6 +985,7 @@ struct Engine::Impl {
         x.note = note;
         x.corr = tuneMem[(int)std::lround(p[P_EXCITER]) & 3][note & 127];
         x.tuneTick = 0;
+        x.tuneCalm = 0;
         x.ch = ch;
         x.vel = vel;
         x.quiet = 0;
@@ -1159,6 +1180,7 @@ struct Engine::Impl {
             lfoOff[dest] += lfo[k].value(p[L1_SHAPE + k * st]) * p[L1_AMT + k * st] * fade;
         }
         int m = mode();
+        tuneBudget = 1;
         for (int i = 0; i < NV; ++i) {
             Voice &x = v[i];
             if (m == 0)
@@ -1365,6 +1387,7 @@ int Engine::activeVoices() const
     return k;
 }
 bool Engine::reverbRunning() const { return !d->rev.asleep; }
+int Engine::tuneLooks() const { return d->tuneLooks; }
 bool Engine::sleeping() const { return activeVoices() == 0 && d->rev.asleep; }
 
 void paramText(int i, float v, char *out, int n)

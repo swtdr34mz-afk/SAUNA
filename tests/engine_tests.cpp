@@ -280,8 +280,9 @@ static void controlsDoSomething()
     CHECK(pu > 0.02f, "PUSH near its bottom: silent (%.4f)", pu);
 }
 
-/* OG (the measured hardware): off by default and in every factory patch; on, the pipe speaks slower, rings on after
-   the key, the lower part of PIPE LPF keeps it from speaking, and nothing gets loud or broken */
+/* The measured hardware voicing is the default (OG off, in every factory patch); OG on brings back SAUNA's first
+   voicing. Hardware: the pipe speaks slower, rings on after the key, PIPE LPF closed keeps it from speaking, and
+   nothing gets loud or broken */
 static float riseTime(bool og)
 {
     Engine e;
@@ -289,7 +290,7 @@ static float riseTime(bool og)
     load(e, 0);
     e.setParam(R_BYPASS, 1);
     e.setParam(S_ATT, 0.0f);
-    e.setParam(P_OG, og ? 1.0f : 0.0f);
+    e.setParam(P_OG, og ? 0.0f : 1.0f);
     e.noteOn(0, 48, 0.8f);
     std::vector<float> o = run(e, SR);
     std::vector<float> rms;
@@ -311,7 +312,7 @@ static float tailTime(bool og)
     load(e, 0);
     e.setParam(R_BYPASS, 1);
     e.setParam(S_REL, 0.0f);
-    e.setParam(P_OG, og ? 1.0f : 0.0f);
+    e.setParam(P_OG, og ? 0.0f : 1.0f);
     e.noteOn(0, 48, 0.8f);
     float pk = peak(run(e, SR / 2));
     e.noteOff(0, 48);
@@ -323,41 +324,41 @@ static float tailTime(bool og)
 }
 static void ogMode()
 {
-    CHECK(PARAMS[P_OG].def == 0.0f, "OG is on by default");
+    CHECK(PARAMS[P_OG].def == 0.0f, "OG (the first voicing) is on by default");
     for (int pr = 0; pr < numPresets(); ++pr) {
         float v[NPARAMS];
         presetValues(pr, v);
-        CHECK(v[P_OG] == 0.0f, "factory patch %d has OG on", pr);
+        CHECK(v[P_OG] == 0.0f, "factory patch %d has OG (the first voicing) on", pr);
     }
     float r0 = riseTime(false), r1 = riseTime(true), t0 = tailTime(false), t1 = tailTime(true);
-    CHECK(r1 > r0 * 1.5f && r1 > 0.06f, "OG: the pipe should speak slower (%.3f vs %.3f s)", r1, r0);
-    CHECK(t1 > t0 * 2.0f, "OG: the pipe should ring on after the key (%.3f vs %.3f s)", t1, t0);
+    CHECK(r1 > r0 * 1.5f && r1 > 0.06f, "hardware voicing: the pipe should speak slower (%.3f vs %.3f s)", r1, r0);
+    CHECK(t1 > t0 * 2.0f, "hardware voicing: the pipe should ring on after the key (%.3f vs %.3f s)", t1, t0);
     for (float u : {0.0f, 1.0f}) {
         Engine e;
         e.prepare(SR, 256);
         load(e, 0);
         e.setParam(R_BYPASS, 1);
-        e.setParam(P_OG, 1.0f);
+        e.setParam(P_OG, 0.0f);
         e.setParam(P_LPF, PARAMS[P_LPF].min + u * (PARAMS[P_LPF].max - PARAMS[P_LPF].min));
         e.noteOn(0, 36, 0.8f);
         run(e, SR / 2);
         float pk = peak(run(e, SR / 2));
-        if (u < 0.5f) CHECK(pk < 0.01f, "OG: PIPE LPF closed should keep the pipe from speaking (%.4f)", pk);
-        else CHECK(pk > 0.05f && pk <= 1.0f, "OG: PIPE LPF open should sound (%.4f)", pk);
+        if (u < 0.5f) CHECK(pk < 0.15f, "hardware voicing: PIPE LPF closed should be weak (%.4f)", pk);
+        else CHECK(pk > 0.05f && pk <= 1.0f, "hardware voicing: PIPE LPF open should sound (%.4f)", pk);
     }
     for (int pr = 0; pr < numPresets(); ++pr)
         for (int ex = 0; ex < 4; ++ex) {
             Engine e;
             e.prepare(SR, 256);
             load(e, pr);
-            e.setParam(P_OG, 1.0f);
+            e.setParam(P_OG, 0.0f);
             e.setParam(P_EXCITER, (float)ex);
             e.noteOn(0, 48, 1.0f);
             e.noteOn(0, 55, 1.0f);
             std::vector<float> o = run(e, SR);
             bool fin = true;
             for (float v : o) fin = fin && std::isfinite(v);
-            CHECK(fin && peak(o) <= 1.0f, "OG: patch %d exciter %d broken or too loud (%.3f)", pr, ex, peak(o));
+            CHECK(fin && peak(o) <= 1.0f, "hardware voicing: patch %d exciter %d broken or too loud (%.3f)", pr, ex, peak(o));
         }
 }
 

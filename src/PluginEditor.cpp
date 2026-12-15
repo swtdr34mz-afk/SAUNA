@@ -574,7 +574,7 @@ void Panel::build()
         };
     }
     toggle(keyAt(commonParts, 1356, 1020, "TUNE"), P_AUTOTUNE);
-    /* OG: knobs and pipe as the measured hardware (off: SAUNA's own voicing) */
+    /* OG: SAUNA's first voicing (off: knobs and pipe as the measured hardware) */
     toggle(keyAt(commonParts, 1580, 395, "OG"), P_OG);
     {   /* REVERB: lit while the reverb is on; out, it is not computed at all (MASTER VOLUME still works) */
         auto *k = keyAt(commonParts, 1432, 1020, "REVERB");

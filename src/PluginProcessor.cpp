@@ -81,8 +81,9 @@ void SaunaProcessor::loadUserPresets()
             UserPreset u;
             u.name = xml->getStringAttribute("name", f.getFileNameWithoutExtension());
             u.v.resize(NPARAMS);
-            for (int i = 0; i < NPARAMS; i++)   /* (a parameter the file lacks: its default) */
-                u.v[(size_t)i] = juce::jlimit(PARAMS[i].min, PARAMS[i].max, (float)xml->getDoubleAttribute(PARAMS[i].id, PARAMS[i].def));
+            for (int i = 0; i < NPARAMS; i++)   /* (a parameter the file lacks: its default; OG: on, the sound it was made with) */
+                u.v[(size_t)i] = juce::jlimit(PARAMS[i].min, PARAMS[i].max,
+                                              (float)xml->getDoubleAttribute(PARAMS[i].id, i == P_OG ? 1.0 : PARAMS[i].def));
             userPresets.push_back(std::move(u));
             userCategories.push_back(swtd::presets::categoryOf(f, presetFolder()));
         }
@@ -256,6 +257,13 @@ void SaunaProcessor::setStateInformation(const void *data, int sizeInBytes)
             uiScale = juce::jlimit(0.3f, 2.0f, (float)state.getProperty("uiScale", 0.8f));
             uiScaleSet = (bool)state.getProperty("uiScaleSet", false);
             midiLearn.load(state, *this);
+            /* a project from before the OG key keeps the sound it was made with: OG on */
+            if (!state.getChildWithProperty("id", PARAMS[P_OG].id).isValid()) {
+                juce::ValueTree og("PARAM");
+                og.setProperty("id", PARAMS[P_OG].id, nullptr);
+                og.setProperty("value", 1.0f, nullptr);
+                state.appendChild(og, nullptr);
+            }
             apvts.replaceState(state);
         }
 }

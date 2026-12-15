@@ -42,9 +42,9 @@ inline float ogLerp(const float (*t)[2], int n, float u)
         if (u <= t[i][0]) return t[i - 1][1] + (t[i][1] - t[i - 1][1]) * (u - t[i - 1][0]) / (t[i][0] - t[i - 1][0]);
     return t[n - 1][1];
 }
-/* SAUNA's knob is laid over the hardware's useful part (44..100 %): every patch keeps sounding when OG goes on, the
-   bottom of the knob is the hardware's weak start */
-inline float ogU(float semis) { return 0.44f + 0.56f * clampf((semis - 6.0f) / 78.0f, 0.0f, 1.0f); }
+/* SAUNA's knob is laid over the hardware's useful part (47..100 %): every patch keeps sounding, and the bottom of the
+   knob is the hardware's weak start */
+inline float ogU(float semis) { return 0.47f + 0.53f * clampf((semis - 6.0f) / 78.0f, 0.0f, 1.0f); }
 inline float ogLpf(float semis)
 {
     static const float T[][2] = {{0.0f, -12.0f}, {0.44f, 2.0f}, {0.5f, 44.0f}, {0.59f, 48.0f}, {0.88f, 54.0f}, {1.0f, 64.0f}};
@@ -570,7 +570,8 @@ struct Engine::Impl {
         float kt = std::pow(2.0f, -p[S_KEYT] * (x.pitch - 60.0f) / 12.0f);
         float att = logmap(p[S_ATT], 0.001f, 10.0f) * kt, dec = logmap(p[S_DEC], 0.005f, 20.0f) * kt;
         float rel = logmap(p[S_REL], 0.005f, 20.0f) * kt;
-        const bool og = p[P_OG] > 0.5f;
+        /* og: the voicing measured on the hardware (the default); the OG key brings back SAUNA's first voicing */
+        const bool og = p[P_OG] < 0.5f;
         if (og) {
             /* OG (measured on the hardware): the steam's times double about every 8 % of the knob, and the pipe takes
                its time to speak (about 0.13 s at C3, longer low, shorter high) */
@@ -764,7 +765,8 @@ struct Engine::Impl {
         x.jetLen = clampf(x.Lto * x.jetRatio, 2.0f,
                           (float)x.dj.size() - 4.0f);
         {
-            float fl = clampf(f0 * std::pow(2.0f, (em - 0.5f) * 1.4f), 20.0f, vsr * 0.4f), rr = 0.997f;
+            float fl = clampf(f0 * std::pow(2.0f, (em - 0.5f) * 1.4f), 20.0f, vsr * 0.4f),
+                  rr = vsr == 96000.0f ? 0.997f : std::pow(0.997f, 96000.0f / vsr);   /* (the same width in Hz at any rate) */
             x.la1 = -2.0f * rr * std::cos(TWO_PI * fl / vsr);
             x.la2 = rr * rr;
             x.lb0 = 0.5f - 0.5f * rr * rr;

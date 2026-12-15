@@ -132,7 +132,10 @@ build-tests/demo out/    # WAVs pro Preset + Pegel/CPU
   with the patch): OG on = as close to the hardware as the recordings show. Old projects and the factory presets keep
   sounding exactly as now. Test: with OG off, the output is bit-identical to the engine before OG (render a reference).
 
-## 15.12.2026: OG mode (PR og-mode, on hold until the owner says go)
+## 15.12.2026: hardware voicing as the default, OG = the first voicing (PR og-mode, on hold until the owner says go)
+- Owner's call: the measured sound is the default (P_OG = 0); the OG key brings back the first voicing (bit-identical at 48 kHz). Projects (no p_og in the state) and .sna patches without p_og load with OG = 1. Owner will compare and may drop OG later.
+- PIPE LPF in the hardware voicing: SAUNA's knob over the hardware's 47..100 % (bottom weak, not silent).
+- Fix in both voicings: the LIPS resonance width no longer depends on the sample rate (rr = 0.997^(96000/vsr)); 48 kHz unchanged.
 - Recordings: a user's Steampipe via C0PYC4T 1.6.0 (default patch FINE run, 5 full runs on presets 2-6, PRESETS run programs 6-70; 1-5 and the last 8 may follow). Local copies were in /tmp/sp (not in the repo).
 - P_OG (last parameter, default 0, saved with the patch, OG key left of the display). Off: bit-identical (143 test notes compared against the engine before).
 - On (engine.cpp, all behind `og`): steam A/D/R curves from the measurements; attack floor 0.09 s * (f0/131)^-0.75 (the pipe's speaking time); pipe ring-down after the key T60 >= 9 * 0.37 s * (f0/131)^-0.55; PIPE LPF: SAUNA's knob laid over the hardware's 44..100 % (ogLpf / ogLpfDb: weak start, dark plateau, bright last eighth); SATURATION +35 % level.

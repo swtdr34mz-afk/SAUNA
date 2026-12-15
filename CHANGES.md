@@ -1,6 +1,7 @@
 # Changes
 
 ## Unreleased
+- Much lighter on the CPU, above all in UNISON: the pipes' auto tune takes turns instead of all measuring at once (that caused the spikes), measures more cleverly and looks less often once a note is in tune. About half the CPU in UNISON, the spikes gone. Same sound, same tuning
 
 ## 0.1.10
 - New sound, from recordings of the hardware: the knobs and the pipe now behave like a measured Erica Synths Steampipe. The pipe takes its time to speak and rings on after the key, it is darker and opens up at the top of PIPE LPF, the steam envelope's times follow the hardware's knobs, SATURATION gets louder

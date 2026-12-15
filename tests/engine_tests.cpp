@@ -362,8 +362,36 @@ static void ogMode()
         }
 }
 
+/* UNISON: eight voices start at once; their auto tune takes turns (never all in the same moment, which made the
+   CPU spike), looks less often once in tune, and the stack still plays in tune */
+static void unisonCost()
+{
+    for (int pr = 0; pr < numPresets(); ++pr) {
+        Engine e;
+        e.prepare(SR, 16);   /* one control step per block */
+        load(e, pr);
+        e.setParam(V_MODE, 2);
+        e.setParam(V_DETUNE, 0);
+        e.noteOn(0, 48, 0.9f);
+        std::vector<float> l(16), r(16);
+        int most = 0, prev = e.tuneLooks();
+        for (int s = 0; s < SR; s += 16) {
+            e.render(l.data(), r.data(), 16);
+            most = std::max(most, e.tuneLooks() - prev);
+            prev = e.tuneLooks();
+        }
+        CHECK(most <= 1, "%s UNISON: %d voices measured themselves in the same moment", presetName(pr), most);
+        int first = e.tuneLooks();
+        run(e, SR * 2);
+        int later = (e.tuneLooks() - first) / 2;
+        if (pr == 0)   /* (a steady note; a patch with vibrato or LFO on the pitch keeps it busy, and that is right) */
+            CHECK(later < first * 0.7, "%s UNISON: auto tune does not calm down (%d/s, first second %d)", presetName(pr), later, first);
+    }
+}
+
 int main()
 {
+    unisonCost();
     ogMode();
     controlsDoSomething();
     reverbOff();

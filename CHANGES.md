@@ -1,6 +1,9 @@
 # Changes
 
 ## Unreleased
+- New: a small Ko-fi button beside the ? (and "Support me on Ko-fi" in its menu). <!-- no-announce -->
+- New: the Mac app has its own icon. <!-- no-announce -->
+- Fix: built with JUCE 8.0.15 (window under Wine). <!-- no-announce -->
 
 ## 0.1.11
 - Much lighter on the CPU, above all in UNISON: the pipes' auto tune takes turns instead of all measuring at once (that caused the spikes), measures more cleverly and looks less often once a note is in tune. Well under half the CPU in UNISON, the spikes gone. Same sound, same tuning

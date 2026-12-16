@@ -1,6 +1,7 @@
 # Changes
 
 ## Unreleased
+- Look: the Ko-fi cup has a rim now. <!-- no-announce -->
 
 ## 0.1.12
 - New: a small Ko-fi button beside the ? (and "Support me on Ko-fi" in its menu). <!-- no-announce -->

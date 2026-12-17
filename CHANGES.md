@@ -1,6 +1,8 @@
 # Changes
 
 ## Unreleased
+
+## 0.2
 - Windows: no longer needs the Visual C++ runtime installed – fixes the plugin not showing up in some DAWs (e.g. Ableton Live on Windows 10). <!-- no-announce -->
 
 ## 0.1.13

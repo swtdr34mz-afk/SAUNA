@@ -1,6 +1,7 @@
 /* SPDX-License-Identifier: MPL-2.0
  * Copyright (C) 2026 swtdr34mz (SAUNA) */
 #include "PluginEditor.h"
+#include "SwtdGesture.h"
 #include "SwtdMidiLearn.h"
 #include "SwtdPresets.h"
 #include "WindowMath.h"
@@ -82,7 +83,7 @@ public:
             return;
         startY = e.position.y;
         startV = prmp->getValue();
-        prmp->beginChangeGesture();
+        swtd::gestureBegin(prmp);
         panel.touch(index);
     }
     void mouseDrag(const juce::MouseEvent &e) override
@@ -99,14 +100,14 @@ public:
             return;
         }
         if (prmp)
-            prmp->endChangeGesture();
+            swtd::gestureEnd(prmp);
     }
     void mouseDoubleClick(const juce::MouseEvent &) override
     {
         if (prmp) {
-            prmp->beginChangeGesture();
+            swtd::gestureBegin(prmp);
             prmp->setValueNotifyingHost(prmp->getDefaultValue());
-            prmp->endChangeGesture();
+            swtd::gestureEnd(prmp);
             panel.touch(index);
         }
     }
@@ -114,9 +115,8 @@ public:
     {
         if (!prmp)
             return;
-        prmp->beginChangeGesture();
         prmp->setValueNotifyingHost(juce::jlimit(0.0f, 1.0f, prmp->getValue() + w.deltaY * 0.05f));
-        prmp->endChangeGesture();
+        swtd::gestureTouch(this, prmp);
         panel.touch(index);
     }
     swtd::Found tip() const
@@ -213,9 +213,9 @@ public:
         if (hostMenu(*this, e, prmp) || !prmp)
             return;
         static const int next[3] = {1, 2, 0};   /* POLY -> MONO -> UNISON -> POLY */
-        prmp->beginChangeGesture();
+        swtd::gestureBegin(prmp);
         prmp->setValueNotifyingHost(prmp->convertTo0to1((float)next[juce::jlimit(0, 2, mode)]));
-        prmp->endChangeGesture();
+        swtd::gestureEnd(prmp);
     }
     swtd::Found tip() const { return {prmp, "MODE"}; }
 
@@ -254,7 +254,7 @@ public:
         if (e.mouseWasClicked() && !e.mods.isPopupMenu())
             choose((panel.lfoSel + 1) % 5);
     }
-    void mouseWheelMove(const juce::MouseEvent &, const juce::MouseWheelDetails &w) override { choose(panel.lfoSel + (w.deltaY > 0 ? 1 : -1)); }
+    void mouseWheelMove(const juce::MouseEvent &, const juce::MouseWheelDetails &w) override { choose(panel.lfoSel + (swtd::wheelSteps(this, w))); }
     void choose(int s)
     {
         s = juce::jlimit(0, 4, s);
@@ -303,7 +303,7 @@ public:
         if (e.mouseWasClicked() && !e.mods.isPopupMenu() && click)
             click();
     }
-    void mouseWheelMove(const juce::MouseEvent &, const juce::MouseWheelDetails &w) override { go(w.deltaY > 0 ? 1 : -1); }
+    void mouseWheelMove(const juce::MouseEvent &, const juce::MouseWheelDetails &w) override { go(swtd::wheelSteps(this, w)); }
     void go(int d)
     {
         turn += 0.45f * (float)d;
@@ -394,9 +394,9 @@ public:
             juce::Component::SafePointer<Oled> self(this);
             m.showMenuAsync(juce::PopupMenu::Options().withTargetComponent(this), [self, p](int r) {
                 if (r > 0 && self) {
-                    p->beginChangeGesture();
+                    swtd::gestureBegin(p);
                     p->setValueNotifyingHost(p->convertTo0to1((float)(r - 1)));
-                    p->endChangeGesture();
+                    swtd::gestureEnd(p);
                     self->panel.showLfo();
                 }
             });
@@ -519,9 +519,9 @@ void Panel::build()
         k->press = [this, p, prm](bool down) {
             if (!down)
                 return;
-            p->beginChangeGesture();
+            swtd::gestureBegin(p);
             p->setValueNotifyingHost(p->getValue() > 0.5f ? 0.0f : 1.0f);
-            p->endChangeGesture();
+            swtd::gestureEnd(p);
             touch(prm);
         };
     };
@@ -557,9 +557,9 @@ void Panel::build()
         k->press = [this, p, e](bool down) {
             if (!down)
                 return;
-            p->beginChangeGesture();
+            swtd::gestureBegin(p);
             p->setValueNotifyingHost(p->convertTo0to1((float)e));
-            p->endChangeGesture();
+            swtd::gestureEnd(p);
             touch(P_EXCITER);
         };
     }
@@ -584,9 +584,9 @@ void Panel::build()
         k->press = [this, p](bool down) {
             if (!down)
                 return;
-            p->beginChangeGesture();
+            swtd::gestureBegin(p);
             p->setValueNotifyingHost(p->getValue() > 0.5f ? 0.0f : 1.0f);
-            p->endChangeGesture();
+            swtd::gestureEnd(p);
             touch(R_BYPASS);
         };
     }
@@ -600,9 +600,9 @@ void Panel::build()
             if (!down)
                 return;
             auto *p = param(L1_SYNC + lfoSel * (L2_DEST - L1_DEST));
-            p->beginChangeGesture();
+            swtd::gestureBegin(p);
             p->setValueNotifyingHost(p->getValue() > 0.5f ? 0.0f : 1.0f);
-            p->endChangeGesture();
+            swtd::gestureEnd(p);
             showLfo();
         };
     }
@@ -683,9 +683,9 @@ void Panel::stepExciter(int d)
 {
     auto *p = param(P_EXCITER);
     int e = ((int)std::lround(p->convertFrom0to1(p->getValue())) + d + 4) % 4;
-    p->beginChangeGesture();
+    swtd::gestureBegin(p);
     p->setValueNotifyingHost(p->convertTo0to1((float)e));
-    p->endChangeGesture();
+    swtd::gestureEnd(p);
     touch(P_EXCITER);
 }
 

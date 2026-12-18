@@ -4,6 +4,7 @@
  * parameters for the host, the programs (Init and the SIGNATURE sounds, then your own: files in
  * Documents/SAUNA/Presets), MIDI in with MPE (channel 1 the master, 2-16 one note each: bend, pressure, slide). */
 #pragma once
+#include <memory>
 #include <array>
 #include <atomic>
 #include <juce_audio_utils/juce_audio_utils.h>
@@ -13,6 +14,9 @@
 
 class SaunaProcessor : public juce::AudioProcessor, public swtd::MidiLearnHost
 {
+public:
+    std::shared_ptr<void> uiKeep;   /* (the editor's drawn parts, see createEditor) */
+private:
 public:
     swtd::MidiLearn midiLearn;                   /* the plugin's own MIDI learn (saved with the project) */
     swtd::MidiLearn &getMidiLearn() override { return midiLearn; }

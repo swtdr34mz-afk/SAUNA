@@ -1,6 +1,8 @@
 # Changes
 
 ## Unreleased
+
+## 1.3
 - A synced LFO's SPEED shows its note value (1/4, 1/8 ...) in the display instead of a number. <!-- no-announce -->
 
 ## 1.2

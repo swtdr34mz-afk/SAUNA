@@ -365,6 +365,11 @@ public:
             const int i = panel.shownParam;
             char t[32];
             paramText(i, proc.apvts.getRawParameterValue(PARAMS[i].id)->load(), t, sizeof t);
+            {   /* a synced LFO's SPEED: the division it picks (as the engine), not a number */
+                const int st = L2_DEST - L1_DEST, o = i - L1_SPEED;
+                if (o >= 0 && o % st == 0 && o / st < 5 && proc.apvts.getRawParameterValue(PARAMS[L1_SYNC + o].id)->load() > 0.5f)
+                    std::snprintf(t, sizeof t, "%s", syncName(syncIndex(proc.apvts.getRawParameterValue(PARAMS[i].id)->load())));
+            }
             l[0] = juce::String(PARAMS[i].name).toUpperCase();
             l[1] = t;
             l[2] = EX[ex & 3];

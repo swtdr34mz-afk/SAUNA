@@ -1,6 +1,6 @@
 # HANDOFF – SAUNA
 
-Stand: 11.12.2026 · Branch `klangkern` (Entwurfs-PR) · Klangkern steht, Hörrunde 1 läuft. Nächster Schritt: Toms Feedback zu den Hörbeispielen einarbeiten, danach das JUCE-Plugin und die GUI.
+Stand: 11.12.2026 · Branch `klangkern` (Entwurfs-PR) · Klangkern steht, Hörrunde 1 läuft. Nächster Schritt: swtdr34mz' Feedback zu den Hörbeispielen einarbeiten, danach das JUCE-Plugin und die GUI.
 
 ## Was es ist
 Der erste Physical-Modelling-Synth der Reihe, nach dem Vorbild des Erica Synths Steampipe (8 Stimmen, keine Oszillatoren).
@@ -31,9 +31,9 @@ HP/LP im Loop, Sättigung soft/hard + Symmetrie A/B, PUSH = Push-Pull, das läss
 - Reviews: roh/organisch, kann schnell chaotisch kippen (Feedback); trocken immer noch gut.
 - Konsequenz für SAUNA: Allpass-Diffusion im Rohr, Dämpfung mit Keytrack, ERR/Drift je Stimme, Hall komplett neu (Eingangsdiffusion,
   dichte modulierte FDN mit Zufallsmodulation, weiche Dämpfung) – das ist der „superweich und detailliert“-Teil.
-- Tom nimmt Referenzaufnahmen auf (siehe Liste im Chat 11.12.): nur als Maßstab für den Charakter, keine Presets nachbauen.
+- swtdr34mz nimmt Referenzaufnahmen auf (siehe Liste im Chat 11.12.): nur als Maßstab für den Charakter, keine Presets nachbauen.
 
-## Runde 2 (11.12.2026, nach Toms Referenzaufnahmen SP_1–SP4)
+## Runde 2 (11.12.2026, nach swtdr34mz' Referenzaufnahmen SP_1–SP4)
 - Analyse der Aufnahmen: lange, gehaltene Flächen, sehr breiter Hall (Seite ≥ Mitte), saubere Obertonlinien bis ~4 kHz mit
   dunklem Rauschteppich dazwischen, fast nichts über 6 kHz. SAUNA war zu verrauscht zwischen den Obertönen → DC/Noise und Noise-Cutoff
   tiefer, Keytrack höher, LPF etwas offener (+38 st).
@@ -41,11 +41,11 @@ HP/LP im Loop, Sättigung soft/hard + Symmetrie A/B, PUSH = Push-Pull, das läss
 - Neu im Rohr: DIFFUSION + DIFFUSION TUNE (Schroeder-Allpass, Länge gegen das Rohr gestimmt, wie im Reaktor-Original), DECAY KEYTRACK,
   DRIFT mit langsamem Wandern je Stimme.
 - REVERBERATOR neu: Figure-8-Plattentank (Dattorro-Topologie), Eingangsdiffusion, Sinus- + Zufallsmodulation (SPIN), BASS/TREBLE im Tank,
-  SIZE bis „Kathedrale“ (T60 bis 45 s), MIX 0..100 % nass (gleiche Leistung). Tom: massiver Hall ist Pflicht.
+  SIZE bis „Kathedrale“ (T60 bis 45 s), MIX 0..100 % nass (gleiche Leistung). swtdr34mz: massiver Hall ist Pflicht.
 - Firmware 1.1 des Originals: Voice Spread (haben wir), LFO 0,01–50 Hz (übernommen).
-- GUI-Referenz: Toms Foto vom 11.12. (Panel frontal auf schwarzem Grund).
+- GUI-Referenz: swtdr34mz' Foto vom 11.12. (Panel frontal auf schwarzem Grund).
 
-## Runde 3 (11.12.2026): Realismus – Tom will alles in die erste Version
+## Runde 3 (11.12.2026): Realismus – swtdr34mz will alles in die erste Version
 - EXCITER: STEAM (Original), REED (Rohrblatt-Tabelle, geschlossenes Ende), JET (Jet-Delay + Kubik; Phase der Kreuzung
   analytisch kompensiert, Rest-Faktor 1,152 gemessen, dann Auto Tune), LIPS (resonante Lippe als Bandpass, Öffnung lässt
   den Atem stoßweise durch; Rohr doppelt so lang, die Lippe wählt den Naturton). Pegel je Modus angeglichen (MG[]).
@@ -70,18 +70,18 @@ HP/LP im Loop, Sättigung soft/hard + Symmetrie A/B, PUSH = Push-Pull, das läss
 - Factory: Init + 3 SIGNATURE (HOT STONES Poly, AUFGUSS Pad, KESSELDRUCK Bass). tools/demo/signature.cpp rendert sie.
 - Screenshot: `cmake -B b -DSAUNA_SNAPSHOT=ON && cmake --build b --target SaunaShot && xvfb-run -a -s "-screen 0 1920x1080x24"
   b/SaunaShot_artefacts/Release/SaunaShot out.png 1.0 <programm> <studio 0/1>` (ZOOM=n: eine Sektion).
-- GUI nach Toms Vorgabe (11.12., 21:52) neu: Knopf = BA-55s Erica-Glanzknopf (Höhenfeld mit Rock, 7 Lappen, Studio-Fenster
+- GUI nach swtdr34mz' Vorgabe (11.12., 21:52) neu: Knopf = BA-55s Erica-Glanzknopf (Höhenfeld mit Rock, 7 Lappen, Studio-Fenster
   in der Spiegelung, Lampe RECHTS OBEN, Schatten nach links unten, 36 Winkel pro Größe im Hintergrund-Pool), Panel = HOLYMOLYs
   Pulverlack (coatHeight/makeCoat/makeGlint, Lampe gespiegelt im Lack, hier rechts oben) über Face, Band und Platten, Druck darüber.
   Tasten/LEDs/Display-Glas auf die Lampe rechts oben umgestellt, Art.cpp-LAMP (Holz) ebenso. Meter-LEDs: Glow im eigenen Kasten.
 - Noch offen für den Release: Manual auf der Homepage (tools/manuals/content.py, Slug sauna) + Tooltips daraus, Welcome-Card,
-  Homepage-Karte, Feinschliff der Knopf-Optik nach Toms Blick, Osmose-Test (MPE-Bend 48 Standard).
+  Homepage-Karte, Feinschliff der Knopf-Optik nach swtdr34mz' Blick, Osmose-Test (MPE-Bend 48 Standard).
 
 ## Offen / nächste Schritte
-1. Toms Hörfeedback (Runde 1 = die 8 MP3s vom 11.12.) einarbeiten. Danach Init + 3 SIGNATURE (Poly, Pad, Bass) nach Recherche.
+1. swtdr34mz' Hörfeedback (Runde 1 = die 8 MP3s vom 11.12.) einarbeiten. Danach Init + 3 SIGNATURE (Poly, Pad, Bass) nach Recherche.
 2. JUCE-Plugin: Infrastruktur aus DROHNE übernehmen (CMake/JUCE 8, build.yml mit Mac nur bei Release/PR, Auto-Release, Mac-.pkg,
    Linux VST3/LV2/Standalone, Windows nur VST3). Repo ist **öffentlich** → Windows/Mac-Builds laufen gratis mit.
-3. GUI nach Baustandard 2a: Vorbild = Steampipe-Panel (Tom hat am 11.12. Fotos geschickt: schwarzes Pulverlack-Panel, graue Rahmenlinien,
+3. GUI nach Baustandard 2a: Vorbild = Steampipe-Panel (swtdr34mz hat am 11.12. Fotos geschickt: schwarzes Pulverlack-Panel, graue Rahmenlinien,
    Sektionen ENVELOPE / GENERATOR / FEEDBACK / SATURATION / PATCH / DELAY BOX / FILTER / VOICE / REVERBERATOR / LFO, schwarze
    7-kantige Glanzknöpfe, rote Tasten-LEDs, OLED mit TUNE / HP COMP / LP COMP, Holzseiten). Eigener Dreh bei Farben, Vorschau zeigen.
    Die Fotos sind von Thomann (nicht ins Repo legen).

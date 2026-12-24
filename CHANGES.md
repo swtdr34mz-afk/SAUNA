@@ -1,6 +1,8 @@
 # Changes
 
 ## Unreleased
+
+## 1.6
 - Windows: dragging the window's corner is smooth again. One picture is stretched, and drawn sharp the moment you stop. <!-- no-announce -->
 
 ## 1.5

@@ -169,8 +169,12 @@ void SaunaProcessor::handleMidi(const juce::MidiMessage &m)
         engine.polyPressure(ch, m.getNoteNumber(), (float)m.getAfterTouchValue() / 127.0f);
     else if (m.isAllNotesOff() || m.isAllSoundOff())
         engine.allNotesOff();
-    else if (m.isController())
-        engine.controller(ch, m.getControllerNumber(), (float)m.getControllerValue() / 127.0f);
+    else if (m.isController()) {
+        float v = (float)m.getControllerValue() / 127.0f;
+        if (m.getControllerNumber() == 74 && ch != 0 && raw[V_MPE]->load() > 0.5f)
+            v = mpeSlide.map(v);   /* (MPE: a note's slide as MPE SLIDE says - UP ONLY: 0 = no change) */
+        engine.controller(ch, m.getControllerNumber(), v);
+    }
 }
 
 void SaunaProcessor::processBlock(juce::AudioBuffer<float> &buffer, juce::MidiBuffer &midi)
@@ -228,6 +232,7 @@ void SaunaProcessor::processBlock(juce::AudioBuffer<float> &buffer, juce::MidiBu
 void SaunaProcessor::getStateInformation(juce::MemoryBlock &destData)
 {
     auto state = apvts.copyState();
+    mpeSlide.save(state);
     state.setProperty("program", program, nullptr);
     state.setProperty("programName", getProgramName(program), nullptr);   /* (found by name if the list changed) */
     state.setProperty("uiScale", uiScale.load(), nullptr);
@@ -242,6 +247,7 @@ void SaunaProcessor::setStateInformation(const void *data, int sizeInBytes)
     if (auto xml = getXmlFromBinary(data, sizeInBytes))
         if (xml->hasTagName(apvts.state.getType())) {
             auto state = juce::ValueTree::fromXml(*xml);
+            mpeSlide.load(state);
             program = juce::jlimit(0, juce::jmax(0, programCount() - 1), (int)state.getProperty("program", 0));
             if (state.hasProperty("programName")) {   /* (a preset added or removed keeps the right one) */
                 const auto want = state.getProperty("programName").toString();

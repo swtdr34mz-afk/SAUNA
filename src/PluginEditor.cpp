@@ -720,11 +720,15 @@ void Panel::programMenu()
     m.addItem(9001, "Save as ...");
     m.addItem(9002, "Import presets ...");
     m.addItem(9003, "Open the preset folder");
+    m.addSeparator();
+    proc.mpeSlide.addTo(m, 9100, true);
     juce::Component::SafePointer<Panel> self(this);
     m.showMenuAsync(juce::PopupMenu::Options(), [self](int r) {
         if (!self || r <= 0)
             return;
         auto &pr = self->proc;
+        if (pr.mpeSlide.handle(r, 9100))
+            return;
         if (r == 9001)
             self->saveDialog();
         else if (r == 9002) {

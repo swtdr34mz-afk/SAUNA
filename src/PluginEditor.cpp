@@ -8,6 +8,7 @@
 #include "WindowSize.h"
 #include "ui/Art.h"
 #include "BinaryData.h"
+#include "../common/SwtdPicture.h"
 
 using namespace sna;
 using Panel = SaunaPanel;
@@ -811,7 +812,7 @@ void Panel::paint(juce::Graphics &g)
     const int page = studio ? 1 : 0;
     const float sc = pixelScale(g);
     if (bg[page].isNull() || (bgScale[page] != sc && lastResize == 0.0)) {
-        bg[page] = juce::Image(juce::Image::RGB, (int)std::lround(W * sc), (int)std::lround(H * sc), true);
+        bg[page] = swtd::picture(juce::Image::RGB, (int)std::lround(W * sc), (int)std::lround(H * sc), true);
         juce::Graphics gg(bg[page]);
         gg.addTransform(juce::AffineTransform::scale(sc));
         renderBackground(gg, studio);
@@ -968,7 +969,7 @@ void Panel::renderBackground(juce::Graphics &g, bool studioPage)
     }
     /* the maker's tag, bottom right of the face */
     {
-        auto tag = juce::ImageCache::getFromMemory(BinaryData::swtdr34mztag_png, BinaryData::swtdr34mztag_pngSize);
+        auto tag = swtd::soft(juce::ImageCache::getFromMemory(BinaryData::swtdr34mztag_png, BinaryData::swtdr34mztag_pngSize));
         if (tag.isValid()) {
             auto r = box(2080, 1362, 2260, 1412);
             g.setOpacity(0.85f);

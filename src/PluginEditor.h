@@ -12,6 +12,7 @@
 #include "ManualText.h"
 #include "Welcome.h"
 #include "ui/SaunaUi.h"
+#include "../common/SwtdPicture.h"
 
 class SaunaPanel : public juce::Component, private juce::Timer
 {
@@ -78,5 +79,6 @@ private:
     swtd::ValueEntry values{this, tips};
     swtd::HelpButton help{"sauna"};
     std::unique_ptr<welcome::Card> welcomeCard;   /* (the first start: the welcome card over everything) */
+    swtd::SoftWindow softWindow{*this};          /* Windows: drawn in software (SwtdPicture.h) */
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR(SaunaEditor)
 };

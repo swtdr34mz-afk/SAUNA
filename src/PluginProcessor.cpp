@@ -173,6 +173,8 @@ void SaunaProcessor::handleMidi(const juce::MidiMessage &m)
         float v = (float)m.getControllerValue() / 127.0f;
         if (m.getControllerNumber() == 74 && ch != 0 && raw[V_MPE]->load() > 0.5f)
             v = mpeSlide.map(v);   /* (MPE: a note's slide as MPE SLIDE says - UP ONLY: 0 = no change) */
+        if (m.getControllerNumber() == 121)
+            engine.controller(ch, 64, 0.0f);   /* (all controllers back: the pedal is up) */
         engine.controller(ch, m.getControllerNumber(), v);
     }
 }
